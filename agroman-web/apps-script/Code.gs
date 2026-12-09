@@ -87,7 +87,7 @@ function layout_(key) {
   var names = [];
   for (var r = 0; r < rows.length; r++) {
     if (!rows[r][0]) break;
-    names.push({ name: rows[r][0].trim(), area: rows[r][1], row: start + r });
+    names.push({ name: rows[r][0].trim(), area: rows[r][1], row: start + r, hidden: sh.isRowHiddenByUser(start + r) });
   }
   return { tab: TABS[key].name, header: h, periods: periods, names: names };
 }
@@ -97,7 +97,7 @@ function getMeta() {
   var out = {};
   Object.keys(TABS).forEach(function (k) {
     var l = layout_(k);
-    out[k] = { label: TABS[k].label, names: l.names, periods: l.periods.map(function (p) {
+    out[k] = { label: TABS[k].label, names: l.names.filter(function (n) { return !n.hidden; }), periods: l.periods.map(function (p) {
       return { label: p.label, col: p.col, fields: p.fields };
     }) };
   });
@@ -313,6 +313,7 @@ function getDashboardData() {
     return { periods: l.periods.map(function (p) {
       var o = { label: p.label, col: p.col, rows: [] };
       l.names.forEach(function (nm) {
+        if (nm.hidden) return;
         var row = data[nm.row - first], rec = { nama: nm.name, area: nm.area, row: nm.row };
         p.fields.forEach(function (f) {
           var x = row[f.col - 1];
@@ -705,4 +706,84 @@ function isiPencairanDariSaldo() {
   props.deleteProperty('ISI_SALDO_I');
   SpreadsheetApp.flush();
   Logger.log('Selesai: ' + ISI.length + ' transfer diisi.');
+}
+
+
+/* =================== Nama agroman terbaru (2026-12-09) =================== */
+/* Baris = slot wilayah. Nama diganti ke pemegang terbaru; nama/baris lama disembunyikan,
+   data lengkap sebelum perubahan disimpan di tab "Arsip <tab> 2026-12-09". */
+
+var AGROMAN_AKTIF = [
+  { area: 'jatim1',  nama: 'SULTON DZUL FIQAR' },
+  { area: 'jatim2',  nama: 'AGUS SUPRAYITNO' },
+  { area: 'jatim3',  nama: 'FIBRI DEDY SYAPUTRA' },
+  { area: 'jatim4',  nama: 'WINDU ARI WIBOWO' },
+  { area: 'jateng1', nama: 'ALFAN IBRIZHUN' },
+  { area: 'jateng2', nama: 'EHUD HEROTAMA' },
+  { area: 'jateng3', nama: 'ERIEC FAHMI FAZA' },
+  { area: 'jateng4', nama: 'FARID MUDZAKIR' },
+  { area: 'jabar',   nama: 'PRAWIRA HADI',       cari: /prawira|wira/i },
+  { area: 'bali',    nama: 'I MADE SEMARA GIRI', cari: /made|semara/i }
+];
+
+function rencanaNama_(k) {
+  var l = layout_(k), dipakai = {}, rencana = [];
+  AGROMAN_AKTIF.forEach(function (a) {
+    var cocok = l.names.filter(function (n) {
+      var ar = String(n.area).toLowerCase().replace(/\s+/g, '');
+      return a.cari ? a.cari.test(n.name) : ar === a.area;
+    });
+    if (cocok.length !== 1) { rencana.push({ slot: a, masalah: cocok.length + ' baris cocok: ' + cocok.map(function (c) { return c.row + ' ' + c.name; }).join(', ') }); return; }
+    dipakai[cocok[0].row] = 1;
+    rencana.push({ slot: a, row: cocok[0].row, lama: cocok[0].name });
+  });
+  var sembunyi = l.names.filter(function (n) { return !dipakai[n.row]; });
+  return { tab: l.tab, rencana: rencana, sembunyi: sembunyi };
+}
+
+/** Uji coba: hanya menulis log, tidak mengubah sheet. */
+function cekNamaAgroman() {
+  var out = [];
+  Object.keys(TABS).forEach(function (k) {
+    var r = rencanaNama_(k);
+    out.push('== ' + r.tab);
+    r.rencana.forEach(function (x) { out.push(x.masalah ? '  !! ' + x.slot.nama + ': ' + x.masalah : '  baris ' + x.row + ': ' + x.lama + ' -> ' + x.slot.nama); });
+    out.push('  disembunyikan: ' + r.sembunyi.map(function (n) { return n.row + ' ' + n.name; }).join(', '));
+  });
+  Logger.log(out.join('\n'));
+  return out;
+}
+
+/** Arsipkan 3 tab, ganti nama per wilayah, sembunyikan baris nama lama. */
+function perbaruiNamaAgroman() {
+  var ss = SpreadsheetApp.getActive(), tgl = '2026-12-09', log = [];
+  var semua = Object.keys(TABS).map(function (k) { return { k: k, r: rencanaNama_(k) }; });
+  var masalah = [];
+  semua.forEach(function (x) { x.r.rencana.forEach(function (p) { if (p.masalah) masalah.push(x.r.tab + ' / ' + p.slot.nama + ': ' + p.masalah); }); });
+  if (masalah.length) throw new Error('Dibatalkan, tidak ada yang diubah:\n' + masalah.join('\n'));
+  semua.forEach(function (x) {
+    var nama = 'Arsip ' + TABS[x.k].name + ' ' + tgl;
+    if (!ss.getSheetByName(nama)) {
+      var c = sheet_(TABS[x.k].name).copyTo(ss).setName(nama);
+      c.setTabColor('#9ca3af');
+      ss.setActiveSheet(c); ss.moveActiveSheet(ss.getNumSheets());
+      log.push('Arsip dibuat: ' + nama);
+    }
+  });
+  semua.forEach(function (x) {
+    var sh = sheet_(x.r.tab), arsip = 'Arsip ' + x.r.tab + ' ' + tgl;
+    x.r.rencana.forEach(function (p) {
+      var cell = sh.getRange(p.row, 2);
+      if (String(cell.getDisplayValue()).trim() === p.slot.nama) return;
+      cell.setValue(p.slot.nama);
+      cell.setNote('Nama sebelumnya: ' + p.lama + '. Diganti ' + tgl + '; data lama lengkap di tab "' + arsip + '".');
+      log.push(x.r.tab + ' baris ' + p.row + ': ' + p.lama + ' -> ' + p.slot.nama);
+    });
+    x.r.sembunyi.forEach(function (n) { sh.hideRows(n.row); });
+    log.push(x.r.tab + ': disembunyikan ' + x.r.sembunyi.length + ' baris (' + x.r.sembunyi.map(function (n) { return n.name; }).join(', ') + ')');
+  });
+  ss.setActiveSheet(sheet_(TABS.pengiriman.name));
+  SpreadsheetApp.flush();
+  Logger.log(log.join('\n'));
+  return log;
 }
