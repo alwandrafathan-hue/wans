@@ -760,6 +760,7 @@ api('webInfo').then(function(info){
   if (info.sheet) $('sheetName').textContent = info.sheet;
   if (info.perluPin) $('logout').classList.remove('hide');
   TOKEN = store('agroman_token');
+  if (info.pinBelum) return showLogin('Website masih terkunci: PIN belum diatur. Pemilik sheet: menu 🌈 Agroman → 🔐 Atur PIN website.');
   if (info.perluPin && !TOKEN) return showLogin();
   loadData();
 }).catch(function(e){ $('splashMsg').textContent = 'Gagal terhubung: ' + e.message; });

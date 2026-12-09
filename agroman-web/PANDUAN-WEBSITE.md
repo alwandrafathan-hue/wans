@@ -34,11 +34,11 @@ Aturan aman tetap sama: sel berumus tidak pernah ditimpa (ditandai "otomatis"), 
 
 > Kalau nanti kode diubah lagi: **Terapkan → Kelola penerapan → ✏️ Edit → Versi: Versi baru → Terapkan**. Link tetap sama.
 
-## Langkah 3. Pasang PIN (wajib disarankan)
-"Siapa saja" berarti siapa pun yang tahu link bisa membuka. Karena itu pasang PIN:
+## Langkah 3. Pasang PIN (wajib)
+"Siapa saja" berarti siapa pun yang tahu link bisa membuka halaman. Karena itu website **terkunci sampai PIN diatur** (tidak menampilkan data sama sekali):
 1. Muat ulang Google Sheet → menu **🌈 Agroman → 🔐 Atur PIN website** → tulis PIN (min. 4 karakter).
 2. Website akan meminta PIN. Centang "Ingat saya" supaya 30 hari tidak ditanya lagi di perangkat itu.
-3. Mengganti PIN membuat semua perangkat harus masuk ulang. Mengosongkan PIN = website terbuka tanpa PIN.
+3. Mengganti PIN membuat semua perangkat harus masuk ulang. Mengosongkan PIN = website terkunci lagi.
 
 ## Langkah 4 (opsional). Alamat sendiri + bisa dipasang di HP, lewat Netlify
 1. Buka file `situs/config.js`, ganti `TEMPEL_URL_APLIKASI_WEB_DI_SINI` dengan URL `/exec` dari langkah 2.

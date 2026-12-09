@@ -6,8 +6,8 @@
  * (getDashboardData, getEntry, saveEntry, addTransaksi). Aturan aman tetap berlaku:
  * sel berumus tidak pernah ditimpa, susunan tab tidak diubah.
  *
- * Keamanan: kalau PIN diatur (menu 🌈 Agroman > 🔐 Atur PIN website), website meminta PIN dulu.
- * Tanpa PIN, siapa pun yang punya link bisa membuka. Sangat disarankan memasang PIN.
+ * Keamanan: website selalu meminta PIN (menu 🌈 Agroman > 🔐 Atur PIN website).
+ * Selama PIN belum diatur, website terkunci dan tidak menampilkan data.
  */
 
 var WEB_JUDUL = 'Monitoring Keuangan Agroman';
@@ -35,19 +35,21 @@ function tanda_(teks) {
 }
 
 function cekSesi_(token) {
-  if (!prop_('WEB_PIN')) return;
+  // Aman secara bawaan: tanpa PIN, website tidak menampilkan data sama sekali.
+  if (!prop_('WEB_PIN')) throw new Error('PIN website belum diatur. Pemilik sheet: menu 🌈 Agroman → 🔐 Atur PIN website.');
   var a = String(token || '').split('.');
   if (a.length !== 2 || !(Number(a[0]) > Date.now()) || tanda_(a[0]) !== a[1]) throw new Error('SESI_HABIS');
 }
 
 /** Info awal untuk halaman (tanpa data keuangan). */
 function webInfo() {
-  return { judul: WEB_JUDUL, perluPin: !!prop_('WEB_PIN'), sheet: SpreadsheetApp.getActive().getName() };
+  return { judul: WEB_JUDUL, perluPin: true, pinBelum: !prop_('WEB_PIN'), sheet: SpreadsheetApp.getActive().getName() };
 }
 
 function webMasuk(pin, ingat) {
   var p = prop_('WEB_PIN');
-  if (p && String(pin || '').trim() !== p) { Utilities.sleep(1000); throw new Error('PIN salah. Coba lagi.'); }
+  if (!p) throw new Error('PIN website belum diatur. Pemilik sheet: menu 🌈 Agroman → 🔐 Atur PIN website.');
+  if (String(pin || '').trim() !== p) { Utilities.sleep(1000); throw new Error('PIN salah. Coba lagi.'); }
   var exp = Date.now() + (ingat ? 30 : 1) * 24 * 3600 * 1000;
   return { token: exp + '.' + tanda_(exp), exp: exp };
 }
@@ -62,7 +64,7 @@ function aturPinWebsite() {
   var pin = res.getResponseText().trim();
   var props = PropertiesService.getScriptProperties();
   props.deleteProperty('WEB_RAHASIA');
-  if (!pin) { props.deleteProperty('WEB_PIN'); ui.alert('PIN dihapus. Website bisa dibuka tanpa PIN oleh siapa pun yang punya link.'); return; }
+  if (!pin) { props.deleteProperty('WEB_PIN'); ui.alert('PIN dihapus. Website sekarang terkunci (tidak menampilkan data) sampai PIN baru diatur.'); return; }
   if (pin.length < 4) { ui.alert('PIN terlalu pendek, minimal 4 karakter. Tidak ada yang diubah.'); return; }
   props.setProperty('WEB_PIN', pin);
   ui.alert('PIN website disimpan.');
