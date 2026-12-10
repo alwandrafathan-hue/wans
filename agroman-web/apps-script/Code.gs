@@ -311,7 +311,7 @@ function getDashboardData() {
     var first = l.names[0].row, n = l.names[l.names.length - 1].row - first + 1;
     var data = shw.getRange(first, 1, n, shw.getLastColumn()).getValues();
     return { periods: l.periods.map(function (p) {
-      var o = { label: p.label, col: p.col, rows: [] };
+      var o = { label: p.label, col: p.col, fields: p.fields, rows: [] };
       l.names.forEach(function (nm) {
         if (nm.hidden) return;
         var row = data[nm.row - first], rec = { nama: nm.name, area: nm.area, row: nm.row };

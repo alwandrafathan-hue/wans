@@ -131,6 +131,50 @@ tfoot td{font-weight:800;background:#fafbff}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:12px}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 
+/* ---------- Pengiriman berkas (lembar isian) ---------- */
+.bk-hero{display:flex;align-items:center;gap:22px;flex-wrap:wrap;background:linear-gradient(135deg,#e3f8ee 0%,#e1f8fc 50%,#e6efff 100%)}
+.bk-ring{--p:0;width:112px;height:112px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--green) calc(var(--p)*1%),#dfe7f3 0)}
+.bk-ring>div{width:84px;height:84px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(22,32,58,.08)}
+.bk-ring b{font-size:22px;font-weight:800}.bk-ring span{font-size:11px;color:var(--muted)}
+.bk-sum{flex:1;min-width:240px}
+.bk-big{font-size:20px;font-weight:800;margin:2px 0 10px}
+.bk-seg{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#dfe7f3;gap:2px}
+.bk-seg i{display:block;min-width:0}
+.bk-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#475467;font-weight:600}
+.bk-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.bk-remind{flex-basis:100%;background:#fff;border-radius:12px;padding:9px 12px;font-size:13px;color:#b42318}
+.bk-remind.ok{color:#067647}
+.chip b{margin-left:4px;opacity:.7}
+.bk-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bk-row{display:grid;grid-template-columns:minmax(200px,1.4fr) minmax(170px,1fr) minmax(170px,1fr) minmax(170px,1.1fr) 64px 150px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);border-left:4px solid transparent;background:#fff}
+.bk-row:last-child{border-bottom:0}
+.bk-row:hover{background:#fafcff}
+.bk-row.st-ok{border-left-color:var(--green)}.bk-row.st-go{border-left-color:var(--yellow)}.bk-row.st-no{border-left-color:var(--pink)}
+.bk-head{background:#fafbff;color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px;border-left-color:transparent!important;padding:10px 12px}
+.bk-head:hover{background:#fafbff}
+.bk-name{display:flex;flex-direction:column;min-width:0}
+.bk-name a{color:inherit;text-decoration:none;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-name .small{margin-left:38px;margin-top:-4px}
+.bk-cell{position:relative;min-width:0}
+.bk-in{display:flex;align-items:center;border:1px solid #d0d5dd;border-radius:10px;background:#fff;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.bk-in:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(46,125,255,.15)}
+.bk-in input{border:0;outline:none;padding:7px 9px;width:100%;min-width:0;background:transparent;font-size:13px}
+.bk-today{border:0;background:#eef3ff;color:var(--blue);font-weight:700;font-size:11px;padding:0 8px;align-self:stretch;white-space:nowrap}
+.bk-today:hover{background:var(--blue);color:#fff}
+.bk-mark{position:absolute;right:-14px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800}
+.bk-mark.ok{color:var(--green)}.bk-mark.bad{color:#b42318;cursor:help}.bk-mark.busy{opacity:.8}
+.bk-lama{color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:860px){
+  .bk-head{display:none}
+  .bk-row{grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px}
+  .bk-name{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  .bk-name .small{margin:0}
+  .bk-cell[data-label]:before,.bk-lama:before{content:attr(data-label);display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:3px}
+  .bk-cell[data-label]{grid-column:1/-1}
+  .bk-lama{text-align:left}
+  .bk-mark{right:4px;top:4px;transform:none}
+}
+
 /* ---------- Modal & toast ---------- */
 .ov{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:5vh 14px;overflow:auto}
 .modal{background:#fff;border-radius:22px;width:100%;max-width:520px;box-shadow:0 30px 70px rgba(16,24,40,.3);overflow:hidden;animation:pop .16s ease-out}
@@ -481,30 +525,87 @@ function shortP(l){ return String(l).replace(/^(\w{3})\w*\s+(I{1,2})\s+\d{2}(\d{
 R.berkas = function(){
   var cur = periodTools('pengiriman'), p = findPeriod('pengiriman', cur);
   if (!p) return page('<div class="card w12 empty">Belum ada periode di tab Pengiriman Berkas.</div>');
-  var st = { ok:[], go:[], no:[] }; p.rows.forEach(function(r){ st[statusBerkas(r)].push(r); });
-  var lama = st.ok.map(function(r){ return hari(F(r, RX.kirim), F(r, RX.terima)); }).filter(function(x){ return x != null && x >= 0; });
-  var avg = lama.length ? (lama.reduce(function(a,b){return a+b;},0) / lama.length) : null;
-  var filt = ST.fb || '';
-  var rows = p.rows.filter(function(r){ return !filt || statusBerkas(r) === filt; });
+  var fld = berkasFields(p);
+  var filt = ST.fb || '', q = (ST.bq || '').toLowerCase();
   page(
-    kpi('g1','✅ Diterima', st.ok.length + ' berkas', 'dari ' + p.rows.length + ' agroman') +
-    kpi('g6','🚚 Dalam pengiriman', st.go.length + ' berkas', 'sudah dikirim, belum diterima') +
-    kpi('g3','⏳ Belum dikirim', st.no.length + ' agroman', 'perlu diingatkan') +
-    kpi('g2','⏱️ Rata-rata lama kirim', avg == null ? '-' : avg.toFixed(1).replace('.', ',') + ' hari', 'dari kirim sampai diterima') +
-    '<div class="card w12"><div class="hd"><h2>Status berkas ' + esc(cur) + '</h2><div class="grow"></div><div class="chips">' +
-      ['', 'ok', 'go', 'no'].map(function(k){ return '<button class="chip' + (filt===k?' on':'') + '" data-fb="' + k + '">' + (k ? SB[k][0] : 'Semua') + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tbl"><table><thead><tr><th>Agroman</th><th>Area</th><th>Tgl kirim</th><th>Tgl terima</th><th class="n">Lama</th><th>No. resi</th><th>Status</th><th></th></tr></thead><tbody>' +
-      (rows.length ? rows.map(function(r){ var s = statusBerkas(r), l = hari(F(r, RX.kirim), F(r, RX.terima));
-        return '<tr><td><a href="#" data-agroman="' + esc(r.nama) + '" style="color:inherit;text-decoration:none">' + nameCell(r) + '</a></td><td>' + esc(r.area) + '</td><td>' + tgl(F(r, RX.kirim)) + '</td><td>' + tgl(F(r, RX.terima)) + '</td><td class="n">' + (l != null ? l + ' hr' : '') + '</td><td>' + esc(F(r, RX.resi)) + '</td><td><span class="tag ' + SB[s][1] + '">' + SB[s][0] + '</span></td><td>' + editBtn('pengiriman', r, p.col) + '</td></tr>'; }).join('')
-        : '<tr><td colspan="8" class="empty">Tidak ada.</td></tr>') +
-      '</tbody></table></div></div>' +
-    '<div class="card w4"><div class="hd"><h2>Proporsi status</h2></div><div class="chart t"><canvas id="c1"></canvas></div>' +
-      '<div class="note">💡 Klik <b>Ubah</b> untuk mengisi tanggal kirim, tanggal terima dan nomor resi. Status berubah otomatis.</div></div>' +
-    '<div class="card w8"><div class="hd"><h2>Tren 12 periode terakhir</h2></div><div class="chart"><canvas id="c2"></canvas></div></div>'
+    '<div class="card w12 bk-hero" id="bkHero"></div>' +
+    '<div class="card w12"><div class="hd" style="gap:8px"><h2>Lembar isian ' + esc(cur) + '</h2><div class="grow"></div>' +
+      '<input class="pill" id="bkQ" placeholder="🔎 Cari nama / area / resi" value="' + esc(ST.bq || '') + '" style="min-width:200px">' +
+      '<div class="chips" id="bkChips"></div></div>' +
+      '<div class="small" style="margin:-4px 0 10px">Ketik langsung di tabel. Tanggal tersimpan begitu dipilih, resi tersimpan saat tekan Enter atau pindah kolom. Tombol <b>Hari ini</b> mengisi tanggal hari ini.</div>' +
+      '<div class="bk-list" id="bkList">' +
+        '<div class="bk-row bk-head"><div>Agroman</div><div>Tgl kirim</div><div>Tgl terima</div><div>No. resi</div><div class="n">Lama</div><div>Status</div></div>' +
+        p.rows.map(function(r){ return berkasRow(r, fld); }).join('') +
+      '</div></div>' +
+    '<div class="card w4"><div class="hd"><h2>Proporsi status</h2></div><div class="chart t"><canvas id="c1"></canvas></div></div>' +
+    '<div class="card w8"><div class="hd"><h2>Tren 12 periode terakhir</h2></div><div class="chart t"><canvas id="c2"></canvas></div></div>'
   );
-  bindEdit();
-  [].forEach.call(document.querySelectorAll('[data-fb]'), function(b){ b.onclick = function(){ ST.fb = b.dataset.fb; render(); }; });
-  chart('c1', { type:'doughnut', data:{ labels:['Diterima','Dalam pengiriman','Belum dikirim'], datasets:[{ isCount:true, data:[st.ok.length, st.go.length, st.no.length], backgroundColor:[C[0], C[6], C[4]], borderWidth:2, borderColor:'#fff' }] }, options:{ maintainAspectRatio:false, cutout:'64%', plugins:{ legend:{ position:'bottom' }, tooltip:{ callbacks:{ label:function(c){ return ' ' + c.label + ': ' + c.raw; } } } } } });
+  function applyFilter(){
+    [].forEach.call(document.querySelectorAll('#bkList .bk-row[data-row]'), function(el){
+      var r = p.rows.filter(function(x){ return x.row === Number(el.dataset.row); })[0];
+      var ok = (!filt || statusBerkas(r) === filt) && (!q || (r.nama + ' ' + r.area + ' ' + F(r, RX.resi)).toLowerCase().indexOf(q) >= 0);
+      el.style.display = ok ? '' : 'none';
+    });
+  }
+  function summary(){
+    var st = { ok:[], go:[], no:[] }; p.rows.forEach(function(r){ st[statusBerkas(r)].push(r); });
+    var n = p.rows.length || 1, lama = st.ok.map(function(r){ return hari(F(r, RX.kirim), F(r, RX.terima)); }).filter(function(x){ return x != null && x >= 0; });
+    var avg = lama.length ? (lama.reduce(function(a,b){return a+b;},0) / lama.length).toFixed(1).replace('.', ',') : '-';
+    var pct = Math.round(st.ok.length / n * 100);
+    $('bkHero').innerHTML =
+      '<div class="bk-ring" style="--p:' + pct + '"><div><b>' + pct + '%</b><span>diterima</span></div></div>' +
+      '<div class="bk-sum"><div class="small">Periode ' + esc(cur) + '</div><div class="bk-big">' + st.ok.length + ' dari ' + p.rows.length + ' berkas sudah diterima</div>' +
+        '<div class="bk-seg"><i style="flex:' + st.ok.length + ';background:var(--green)"></i><i style="flex:' + st.go.length + ';background:var(--yellow)"></i><i style="flex:' + st.no.length + ';background:var(--pink)"></i></div>' +
+        '<div class="bk-legend"><span><i style="background:var(--green)"></i>' + st.ok.length + ' diterima</span><span><i style="background:var(--yellow)"></i>' + st.go.length + ' dalam pengiriman</span><span><i style="background:var(--pink)"></i>' + st.no.length + ' belum dikirim</span><span>⏱️ rata-rata ' + avg + ' hari sampai</span></div></div>' +
+      (st.no.length ? '<div class="bk-remind"><b>Belum kirim:</b> ' + st.no.map(function(r){ return esc(titleCase(r.nama)); }).join(', ') + '</div>' : '<div class="bk-remind ok">🎉 Semua agroman sudah mengirim berkas.</div>');
+    $('bkChips').innerHTML = [['', 'Semua', p.rows.length], ['ok', 'Diterima', st.ok.length], ['go', 'Dikirim', st.go.length], ['no', 'Belum', st.no.length]].map(function(c){
+      return '<button class="chip' + (filt === c[0] ? ' on' : '') + '" data-fb="' + c[0] + '">' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('');
+    [].forEach.call(document.querySelectorAll('[data-fb]'), function(b){ b.onclick = function(){ filt = ST.fb = b.dataset.fb; summary(); applyFilter(); }; });
+    if (charts[0]) { charts[0].data.datasets[0].data = [st.ok.length, st.go.length, st.no.length]; charts[0].update(); }
+  }
+  function refreshRow(r){
+    var el = document.querySelector('#bkList .bk-row[data-row="' + r.row + '"]'); if (!el) return;
+    var s = statusBerkas(r), l = hari(F(r, RX.kirim), F(r, RX.terima));
+    el.querySelector('.bk-lama').textContent = l != null ? l + ' hr' : '–';
+    el.querySelector('.bk-st').innerHTML = '<span class="tag ' + SB[s][1] + '">' + SB[s][0] + '</span>';
+    el.className = 'bk-row st-' + s;
+  }
+  function save(input){
+    var row = Number(input.dataset.row), col = Number(input.dataset.col), key = input.dataset.key;
+    var r = p.rows.filter(function(x){ return x.row === row; })[0], v = input.value.trim();
+    if (String(r[key] == null ? '' : r[key]) === v) return;
+    var mark = input.closest('.bk-cell').querySelector('.bk-mark'), old = r[key];
+    mark.className = 'bk-mark busy'; mark.textContent = '⏳';
+    r[key] = v; refreshRow(r); summary(); applyFilter();
+    var vals = {}; vals[col] = v;
+    api('webSimpan', TOKEN, 'pengiriman', row, vals).then(function(res){
+      if (res.skipped && res.skipped.length) throw new Error('Sel berumus, tidak ditimpa');
+      mark.className = 'bk-mark ok'; mark.textContent = '✓';
+      setTimeout(function(){ if (mark.textContent === '✓') { mark.className = 'bk-mark'; mark.textContent = ''; } }, 2500);
+    }).catch(function(e){
+      r[key] = old; input.value = old || ''; refreshRow(r); summary(); applyFilter();
+      mark.className = 'bk-mark bad'; mark.textContent = '⚠'; mark.title = e.message; toast('Gagal menyimpan: ' + e.message, 'bad');
+    });
+  }
+  var list = $('bkList');
+  list.addEventListener('change', function(e){ if (e.target.matches('input[type=date]')) save(e.target); });
+  list.addEventListener('focusout', function(e){ if (e.target.matches('input[type=text]')) save(e.target); });
+  list.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault(); save(e.target);
+    var rows = [].filter.call(list.querySelectorAll('.bk-row[data-row]'), function(x){ return x.style.display !== 'none'; });
+    var i = rows.indexOf(e.target.closest('.bk-row')), next = rows[i + 1];
+    if (next) { var n = next.querySelector('input[data-key="' + e.target.dataset.key + '"]'); if (n) n.focus(); }
+  });
+  list.addEventListener('click', function(e){
+    var b = e.target.closest('[data-today]');
+    if (b) { var inp = b.parentNode.querySelector('input'); inp.value = isoToday(); save(inp); return; }
+    var g = e.target.closest('[data-agroman]'); if (g) { e.preventDefault(); ST.agroman = g.dataset.agroman; go('agroman'); }
+  });
+  var tq; $('bkQ').oninput = function(){ var v = this.value; clearTimeout(tq); tq = setTimeout(function(){ q = (ST.bq = v).toLowerCase(); applyFilter(); }, 200); };
+
+  chart('c1', { type:'doughnut', data:{ labels:['Diterima','Dalam pengiriman','Belum dikirim'], datasets:[{ isCount:true, data:[0,0,0], backgroundColor:[C[0], C[6], C[4]], borderWidth:2, borderColor:'#fff' }] }, options:{ maintainAspectRatio:false, cutout:'64%', plugins:{ legend:{ position:'bottom' }, tooltip:{ callbacks:{ label:function(c){ return ' ' + c.label + ': ' + c.raw; } } } } } });
+  summary(); applyFilter();
   var tp = trendPeriods('pengiriman', 12);
   function cnt(p, k){ return p.rows.filter(function(r){ return statusBerkas(r) === k; }).length; }
   chart('c2', { type:'bar', data:{ labels: tp.map(function(p){ return shortP(p.label); }), datasets:[
@@ -513,6 +614,28 @@ R.berkas = function(){
     { label:'Belum dikirim', isCount:true, data: tp.map(function(p){ return cnt(p,'no'); }), backgroundColor: C[4], borderRadius:4 }
   ]}, options:{ maintainAspectRatio:false, scales:{ x:{ stacked:true, grid:{display:false} }, y:{ stacked:true, ticks:{ precision:0 }, grid:{ color:'#eef1f5' } } } } });
 };
+
+function isoToday(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/* Nama & kolom sheet untuk Tgl Kirim, Tgl Terima, No. Resi di satu periode. */
+function berkasFields(p){
+  var names = p.fields ? p.fields.map(function(f){ return f.name; }) : Object.keys(p.rows[0] || {}).filter(function(k){ return ['nama','area','row'].indexOf(k) < 0; });
+  function find(re){ for (var i = 0; i < names.length; i++) if (re.test(names[i].replace(/\s+/g, ' ').trim())) return { key: names[i], col: p.fields ? p.fields[i].col : p.col + i }; return null; }
+  return { kirim: find(RX.kirim), terima: find(RX.terima), resi: find(RX.resi) };
+}
+function berkasRow(r, fld){
+  var s = statusBerkas(r), l = hari(F(r, RX.kirim), F(r, RX.terima));
+  function cell(f, type, label){
+    if (!f) return '<div class="bk-cell"><span class="small">–</span></div>';
+    var v = r[f.key] == null ? '' : r[f.key];
+    return '<div class="bk-cell" data-label="' + label + '"><div class="bk-in"><input type="' + type + '" value="' + esc(v) + '" data-row="' + r.row + '" data-col="' + f.col + '" data-key="' + esc(f.key) + '"' + (type === 'text' ? ' placeholder="ketik resi…"' : '') + ' aria-label="' + label + ' ' + esc(r.nama) + '">' +
+      (type === 'date' ? '<button type="button" class="bk-today" data-today title="Isi tanggal hari ini">Hari ini</button>' : '') + '</div><span class="bk-mark"></span></div>';
+  }
+  return '<div class="bk-row st-' + s + '" data-row="' + r.row + '">' +
+    '<div class="bk-name"><a href="#" data-agroman="' + esc(r.nama) + '">' + nameCell(r) + '</a><span class="small">' + esc(r.area) + '</span></div>' +
+    cell(fld.kirim, 'date', 'Tgl kirim') + cell(fld.terima, 'date', 'Tgl terima') + cell(fld.resi, 'text', 'No. resi') +
+    '<div class="n bk-lama" data-label="Lama">' + (l != null ? l + ' hr' : '–') + '</div>' +
+    '<div class="bk-st"><span class="tag ' + SB[s][1] + '">' + SB[s][0] + '</span></div></div>';
+}
 
 R.pengajuan = function(){
   var cur = periodTools('pengajuan'), p = findPeriod('pengajuan', cur);
