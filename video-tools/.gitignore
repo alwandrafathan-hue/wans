@@ -1,0 +1,12 @@
+# Jangan commit file video
+*.mts
+*.MTS
+*.m2ts
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wmv
+*.mpg
+*.mp3
+*.wav
