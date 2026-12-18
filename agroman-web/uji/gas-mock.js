@@ -1,4 +1,4 @@
-// Minimal Apps Script mock: enough for Code.gs + Web.gs + Form.gs
+// Minimal Apps Script mock: enough for form-db/Kode.gs (Agroman Database).
 const vm = require('vm'), fs = require('fs'), crypto = require('crypto'), path = require('path');
 function pad(n, w = 2) { return String(n).padStart(w, '0'); }
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -19,6 +19,7 @@ class Sheet {
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   appendRow(a) { const r = this.getLastRow() + 1; a.forEach((v, i) => this.set(r, i + 1, v)); }
   deleteRow(r) { this.d.splice(r - 1, 1); }
+  deleteRows(r, n) { this.d.splice(r - 1, n); }
   isRowHiddenByUser(r) { return !!this.hidden[r]; }
   hideRows(r) { this.hidden[r] = 1; }
   setFrozenRows() { return this; } setTabColor() { return this; }
@@ -36,7 +37,7 @@ class Range {
   setFontWeight() { return this; } setBackground() { return this; } setFontColor() { return this; } setDataValidation() { return this; }
   setNote() { return this; } getNote() { return ''; } getA1Notation() { return 'X' + this.r; }
 }
-function makeCtx(root) {
+function makeCtx(root, srcFiles) {
   const sheets = [], props = {}, files = [];
   const ss = {
     getSheetByName: n => sheets.find(s => s.name === n) || null,
@@ -44,10 +45,19 @@ function makeCtx(root) {
     getName: () => 'Monitoring Agroman (mock)', getUrl: () => 'https://docs.google.com/mock', getSheets: () => sheets,
   };
   const b64 = b => Buffer.from(b).toString('base64');
+  const folders = {};
+  function folder(id) {
+    if (folders[id]) return folders[id];
+    const sub = {};
+    return (folders[id] = { getId: () => id,
+      createFile: blob => { files.push(blob); const fid = 'F' + files.length; return { getId: () => fid, setSharing() {} }; },
+      getFoldersByName: n => { const a = sub[n] ? [sub[n]] : []; return { hasNext: () => a.length > 0, next: () => a.shift() }; },
+      createFolder: n => (sub[n] = folder(id + '/' + n)) });
+  }
   const ctx = {
     console, Date, Math, JSON, String, Number, Object, Array, RegExp, Error, isFinite, parseInt, Buffer,
     Logger: { log: (...a) => {} },
-    SpreadsheetApp: { getActive: () => ss, flush() {}, getUi() { throw new Error('no ui'); },
+    SpreadsheetApp: { getActive: () => ss, openById: () => ss, flush() {}, getUi() { throw new Error('no ui'); },
       newDataValidation() { const c = { requireValueInList: () => c, setAllowInvalid: () => c, setHelpText: () => c, build: () => ({}) }; return c; } },
     Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
     Utilities: {
@@ -65,23 +75,18 @@ function makeCtx(root) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/MOCK/exec' }) },
     DriveApp: { Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
-      getFolderById: id => ({ createFile: blob => { files.push(blob); const fid = 'F' + files.length; return { getId: () => fid, setSharing() {} }; } }),
-      createFolder: () => ({ getId: () => 'FOLDER1', createFile: blob => { files.push(blob); const fid = 'F' + files.length; return { getId: () => fid, setSharing() {} }; } }) },
+      getFolderById: id => folder(id), createFolder: n => folder('FOLDER-' + n) },
     HtmlService: {},
   };
   vm.createContext(ctx);
-  for (const f of ['Code.gs', 'Web.gs', 'Form.gs']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  for (const f of srcFiles || ["Kode.gs"]) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   ctx.__sheets = sheets; ctx.__files = files; ctx.__Sheet = Sheet;
   return ctx;
 }
-// Wide tab like the real sheet: row 3 header with "Nama Agroman" in B, row 4 fields, names from row 5.
-function seedWide(ctx, name, periods, fields, formulaField) {
+// Tab berbentuk tabel: baris 1 judul kolom, baris berikutnya data.
+function seedTable(ctx, name, head, rows) {
   const sh = ctx.SpreadsheetApp.getActive().insertSheet(name);
-  sh.set(3, 2, 'Nama Agroman'); sh.set(3, 3, 'Area'); sh.set(4, 2, ''); 
-  let c = 4;
-  periods.forEach(p => { sh.set(3, c, p); fields.forEach((f, i) => sh.set(4, c + i, f)); c += fields.length; });
-  ctx.AGROMAN_AKTIF.forEach((a, i) => { sh.set(5 + i, 2, a.nama); sh.set(5 + i, 3, a.area); });
-  if (formulaField) { const fi = fields.indexOf(formulaField); periods.forEach((p, pi) => ctx.AGROMAN_AKTIF.forEach((a, i) => sh.getRange(5 + i, 4 + pi * fields.length + fi).setFormula('=X'))); }
+  [head].concat(rows || []).forEach((r, i) => r.forEach((v, j) => sh.set(i + 1, j + 1, v)));
   return sh;
 }
-module.exports = { makeCtx, seedWide };
+module.exports = { makeCtx, seedTable };
