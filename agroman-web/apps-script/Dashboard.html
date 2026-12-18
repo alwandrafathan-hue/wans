@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --green:#12b76a; --blue:#2e7dff; --orange:#ff7a00; --purple:#8b5cf6; --pink:#f43f8e; --teal:#06b6d4; --ink:#1d2433; --muted:#667085; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: var(--ink); background: #f5f7fb; }
+  header { padding: 18px 22px; background: linear-gradient(120deg, var(--green) 0%, var(--teal) 45%, var(--blue) 100%); color: #fff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 20px; }
+  header .sub { font-size: 12px; opacity: .9; }
+  header select, header button { border: 0; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  header button { background: #fff; color: var(--blue); }
+  main { padding: 18px 22px 30px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .kpi { grid-column: span 3; border-radius: 16px; padding: 16px; color: #fff; box-shadow: 0 6px 18px rgba(16,24,40,.08); }
+  .kpi .l { font-size: 12px; opacity: .92; }
+  .kpi .v { font-size: 22px; font-weight: 800; margin-top: 6px; }
+  .kpi .s { font-size: 11px; opacity: .9; margin-top: 4px; }
+  .k1 { background: linear-gradient(135deg, #12b76a, #06b6d4); }
+  .k2 { background: linear-gradient(135deg, #2e7dff, #8b5cf6); }
+  .k3 { background: linear-gradient(135deg, #ff7a00, #f43f8e); }
+  .k4 { background: linear-gradient(135deg, #8b5cf6, #f43f8e); }
+  .card { background: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(16,24,40,.06); min-width: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; }
+  .w8 { grid-column: span 8; } .w6 { grid-column: span 6; } .w4 { grid-column: span 4; } .w12 { grid-column: span 12; }
+  .chart { position: relative; height: 260px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid #eef1f5; }
+  th { color: var(--muted); font-weight: 600; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .in { color: #067647; font-weight: 600; } .out { color: #c4320a; font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .p-ok { background: #e7f8ef; color: #067647; } .p-go { background: #fff4e5; color: #b54708; } .p-no { background: #fdecee; color: #b42318; }
+  #loading { padding: 40px; text-align: center; color: var(--muted); grid-column: span 12; }
+  @media (max-width: 900px) { .kpi { grid-column: span 6; } .w8, .w6, .w4 { grid-column: span 12; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📊 Dashboard Keuangan Agroman</h1>
+    <div class="sub" id="upd">Memuat data dari sheet…</div>
+  </div>
+  <div>
+    <select id="tahun"></select>
+    <button id="reload">⟳ Muat ulang</button>
+  </div>
+</header>
+<main id="main"><div id="loading">Membaca sheet…</div></main>
+
+<script>
+var C = ['#12b76a','#2e7dff','#ff7a00','#8b5cf6','#f43f8e','#06b6d4','#facc15','#84cc16','#0ea5e9','#ef4444'];
+var BULAN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+var D = null, charts = [];
+function rp(n) { return 'Rp ' + Math.round(n || 0).toLocaleString('id-ID'); }
+function rpS(n) { n = n || 0; var a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 ? (a/1e9).toFixed(1) + ' M' : a >= 1e6 ? (a/1e6).toFixed(1) + ' jt' : a >= 1e3 ? Math.round(a/1e3) + ' rb' : a); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function sum(a, f) { return a.reduce(function (s, x) { return s + (Number(f(x)) || 0); }, 0); }
+
+function load() {
+  document.getElementById('upd').textContent = 'Memuat data dari sheet…';
+  google.script.run.withSuccessHandler(function (d) { D = d; isiTahun(); render(); })
+    .withFailureHandler(function (e) { document.getElementById('main').innerHTML = '<div id="loading">Gagal membaca sheet: ' + esc(e.message || e) + '</div>'; })
+    .getDashboardData();
+}
+
+function isiTahun() {
+  var ys = {}; D.tx.forEach(function (t) { if (t.tgl) ys[t.tgl.slice(0,4)] = 1; });
+  var list = Object.keys(ys).sort(), sel = document.getElementById('tahun'), cur = sel.value;
+  sel.innerHTML = '<option value="">Semua tahun</option>' + list.map(function (y) { return '<option>' + y + '</option>'; }).join('');
+  sel.value = cur && ys[cur] ? cur : (list[list.length - 1] || '');
+}
+
+function render() {
+  charts.forEach(function (c) { c.destroy(); }); charts = [];
+  var th = document.getElementById('tahun').value;
+  var tx = D.tx.filter(function (t) { return !th || t.tgl.slice(0,4) === th; });
+  var all = D.tx, last = all[all.length - 1] || {};
+  var lastMonth = last.tgl ? last.tgl.slice(0,7) : '';
+  var bulanIni = all.filter(function (t) { return t.tgl.slice(0,7) === lastMonth; });
+  var bm = lastMonth ? BULAN[Number(lastMonth.slice(5,7)) - 1] + ' ' + lastMonth.slice(0,4) : '-';
+  document.getElementById('upd').textContent = 'Langsung dari sheet · dimuat ' + D.updated;
+
+  // Status berkas periode terakhir yang sudah ada isinya
+  var berkas = null;
+  for (var i = D.pengiriman.periods.length - 1; i >= 0 && !berkas; i--) {
+    var p = D.pengiriman.periods[i];
+    if (p.rows.some(function (r) { return r['Tgl Kirim'] || r['Tgl Terima'] || r['No. Resi']; })) berkas = p;
+  }
+  var st = { ok: [], go: [], no: [] };
+  if (berkas) berkas.rows.forEach(function (r) {
+    (r['Tgl Terima'] ? st.ok : r['Tgl Kirim'] ? st.go : st.no).push(r);
+  });
+
+  var m = document.getElementById('main');
+  m.innerHTML =
+    kpi('k1', '💰 Saldo terakhir', rp(last.saldo), last.tgl ? 'per ' + last.tgl : '') +
+    kpi('k2', '⬇️ Masuk ' + bm, rp(sum(bulanIni, function(t){return t.masuk;})), bulanIni.length + ' transaksi') +
+    kpi('k3', '⬆️ Keluar ' + bm, rp(sum(bulanIni, function(t){return t.keluar;})), '') +
+    kpi('k4', '📦 Berkas ' + (berkas ? berkas.label : ''), st.ok.length + ' diterima', st.go.length + ' dalam pengiriman · ' + st.no.length + ' belum dikirim') +
+    card('w8', 'Arus kas per bulan' + (th ? ' ' + th : ''), '<div class="chart"><canvas id="c1"></canvas></div>') +
+    card('w4', 'Pengeluaran per kategori', '<div class="chart"><canvas id="c2"></canvas></div>') +
+    card('w6', 'Pengeluaran per wilayah', '<div class="chart"><canvas id="c3"></canvas></div>') +
+    card('w6', 'Pengajuan vs ACC per periode', '<div class="chart"><canvas id="c4"></canvas></div>') +
+    card('w6', 'Pengiriman berkas ' + (berkas ? berkas.label : ''), tabelBerkas(st)) +
+    card('w6', '10 transaksi terakhir', tabelTx(all.slice(-10).reverse()));
+
+  // 1. Arus kas per bulan
+  var bln = {}; tx.forEach(function (t) { var k = t.tgl.slice(0,7); if (!k) return; bln[k] = bln[k] || { m: 0, k: 0, s: 0 }; bln[k].m += t.masuk; bln[k].k += t.keluar; bln[k].s = t.saldo; });
+  var ks = Object.keys(bln).sort(); if (!th) ks = ks.slice(-12);
+  charts.push(new Chart(c('c1'), { type: 'bar', data: { labels: ks.map(function (k) { return BULAN[Number(k.slice(5)) - 1] + ' ' + k.slice(2,4); }), datasets: [
+    { label: 'Masuk', data: ks.map(function (k) { return bln[k].m; }), backgroundColor: C[0], borderRadius: 6 },
+    { label: 'Keluar', data: ks.map(function (k) { return bln[k].k; }), backgroundColor: C[2], borderRadius: 6 },
+    { label: 'Saldo akhir', type: 'line', data: ks.map(function (k) { return bln[k].s; }), borderColor: C[1], backgroundColor: C[1], tension: .3, pointRadius: 3 }
+  ] }, options: opts(true) }));
+
+  // 2. Kategori
+  var kat = grup(tx.filter(function(t){return t.keluar;}), function (t) { return t.kat; }, function (t) { return t.keluar; });
+  charts.push(new Chart(c('c2'), { type: 'doughnut', data: { labels: kat.map(function(x){return x[0];}), datasets: [{ data: kat.map(function(x){return x[1];}), backgroundColor: C, borderWidth: 2, borderColor: '#fff' }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: function (x) { return x.label + ': ' + rp(x.raw); } } } } } }));
+
+  // 3. Wilayah
+  var wil = grup(tx.filter(function(t){return t.keluar && t.wil !== '-';}), function (t) { return t.wil; }, function (t) { return t.keluar; }).slice(0, 12);
+  charts.push(new Chart(c('c3'), { type: 'bar', data: { labels: wil.map(function(x){return x[0];}), datasets: [{ label: 'Keluar', data: wil.map(function(x){return x[1];}), backgroundColor: wil.map(function(_, i){ return C[i % C.length]; }), borderRadius: 6 }] },
+    options: opts(false, true) }));
+
+  // 4. Pengajuan vs ACC
+  var pj = D.pengajuan.periods.filter(function (p) { return p.rows.some(function (r) { return Number(r['Pengajuan']); }); }).slice(-12);
+  charts.push(new Chart(c('c4'), { type: 'bar', data: { labels: pj.map(function(p){return p.label;}), datasets: [
+    { label: 'Pengajuan', data: pj.map(function (p) { return sum(p.rows, function (r) { return r['Pengajuan']; }); }), backgroundColor: C[3], borderRadius: 6 },
+    { label: 'ACC', data: pj.map(function (p) { return sum(p.rows, function (r) { return r['ACC'] || r['ACC ']; }); }), backgroundColor: C[5], borderRadius: 6 }
+  ] }, options: opts(true) }));
+}
+
+function c(id) { return document.getElementById(id); }
+function kpi(cls, l, v, s) { return '<div class="kpi ' + cls + '"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s) + '</div></div>'; }
+function card(w, t, body) { return '<section class="card ' + w + '"><h2>' + esc(t) + '</h2>' + body + '</section>'; }
+function grup(a, kf, vf) { var o = {}; a.forEach(function (x) { var k = kf(x); o[k] = (o[k] || 0) + vf(x); }); return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); }
+function opts(legend, horiz) {
+  var num = { ticks: { callback: function (v) { return rpS(v); } } }, cat = { grid: { display: false } };
+  return { maintainAspectRatio: false, indexAxis: horiz ? 'y' : 'x',
+    plugins: { legend: { display: legend, labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (x) { return (x.dataset.label ? x.dataset.label + ': ' : '') + rp(x.raw); } } } },
+    scales: horiz ? { x: num, y: cat } : { x: cat, y: num } };
+}
+
+function tabelBerkas(st) {
+  var rows = [].concat(
+    st.go.map(function (r) { return [r, '<span class="pill p-go">Dalam pengiriman</span>']; }),
+    st.no.map(function (r) { return [r, '<span class="pill p-no">Belum dikirim</span>']; }),
+    st.ok.map(function (r) { return [r, '<span class="pill p-ok">Diterima</span>']; }));
+  if (!rows.length) return '<p>Belum ada data.</p>';
+  return '<div style="max-height:260px;overflow:auto"><table><tr><th>Nama</th><th>Area</th><th>Kirim</th><th>Terima</th><th>Status</th></tr>' +
+    rows.map(function (x) { var r = x[0]; return '<tr><td>' + esc(r.nama) + '</td><td>' + esc(r.area) + '</td><td>' + esc(r['Tgl Kirim'] || '') + '</td><td>' + esc(r['Tgl Terima'] || '') + '</td><td>' + x[1] + '</td></tr>'; }).join('') + '</table></div>';
+}
+function tabelTx(a) {
+  return '<div style="max-height:260px;overflow:auto"><table><tr><th>Tanggal</th><th>Keterangan</th><th>Wilayah</th><th class="n">Jumlah</th></tr>' +
+    a.map(function (t) { return '<tr><td>' + esc(t.tgl) + '</td><td>' + esc(t.ket) + '</td><td>' + esc(t.wil) + '</td><td class="n ' + (t.masuk ? 'in">+' + rp(t.masuk) : 'out">-' + rp(t.keluar)) + '</td></tr>'; }).join('') + '</table></div>';
+}
+
+document.getElementById('tahun').onchange = render;
+document.getElementById('reload').onclick = load;
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  :root { --green:#12b76a; --blue:#2e7dff; --orange:#ff7a00; --purple:#8b5cf6; --pink:#f43f8e; --ink:#1d2433; --muted:#667085; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; margin: 0; color: var(--ink); background: #f7f9fc; font-size: 13px; }
+  header { padding: 14px 14px 10px; background: linear-gradient(120deg, var(--green), var(--blue)); color: #fff; }
+  header h1 { margin: 0; font-size: 16px; }
+  header p { margin: 4px 0 0; opacity: .9; font-size: 12px; }
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 12px 0; }
+  .tabs button { border: 0; border-radius: 10px; padding: 8px 6px; font-weight: 600; cursor: pointer; background: #e9eef7; color: var(--ink); }
+  .tabs button.on[data-k=pengiriman] { background: var(--green); color: #fff; }
+  .tabs button.on[data-k=pengajuan]  { background: var(--blue); color: #fff; }
+  .tabs button.on[data-k=pencairan]  { background: var(--orange); color: #fff; }
+  .tabs button.on[data-k=kas]        { background: var(--purple); color: #fff; }
+  form { padding: 12px; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 8px 9px; border: 1px solid #d0d5dd; border-radius: 8px; font-size: 13px; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--blue); border-color: transparent; }
+  input[readonly] { background: #eef1f5; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .save { margin-top: 14px; width: 100%; border: 0; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; color: #fff; cursor: pointer; background: var(--green); }
+  .save:disabled { opacity: .6; cursor: wait; }
+  .msg { margin: 10px 12px; padding: 9px 10px; border-radius: 8px; display: none; }
+  .msg.ok { display: block; background: #e7f8ef; color: #067647; }
+  .msg.err { display: block; background: #fdecee; color: #b42318; }
+  .now { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff7ed; color: #9a3412; font-size: 12px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📝 Input Cepat Agroman</h1>
+  <p>Pilih tab, pilih nama dan periode, isi, lalu Simpan.</p>
+</header>
+
+<div class="tabs">
+  <button type="button" data-k="pengiriman" class="on">📦 Pengiriman Berkas</button>
+  <button type="button" data-k="pengajuan">🧾 Pengajuan</button>
+  <button type="button" data-k="pencairan">💸 Pencairan</button>
+  <button type="button" data-k="kas">💰 Transaksi Kas</button>
+</div>
+
+<div id="msg" class="msg"></div>
+
+<form id="wide" onsubmit="return false">
+  <label for="nama">Nama Agroman</label>
+  <select id="nama"></select>
+  <label for="periode">Periode</label>
+  <select id="periode"></select>
+  <div class="hint">Periode belum ada? Menu 🌈 Agroman → Tambah periode baru.</div>
+  <div id="now" class="now"></div>
+  <div id="fields"></div>
+  <button id="saveWide" class="save" type="button">Simpan</button>
+</form>
+
+<form id="kas" onsubmit="return false" style="display:none">
+  <label for="k_tgl">Tanggal</label>
+  <input id="k_tgl" type="date">
+  <label for="k_ket">Keterangan</label>
+  <input id="k_ket" placeholder="Operasional Desember II - 2026">
+  <label for="k_wil">Wilayah</label>
+  <input id="k_wil" list="wilList" placeholder="JAWA TIMUR 1">
+  <datalist id="wilList"></datalist>
+  <div class="row2">
+    <div><label for="k_masuk">Masuk (Debet)</label><input id="k_masuk" type="number" min="0" placeholder="0"></div>
+    <div><label for="k_keluar">Keluar (Kredit)</label><input id="k_keluar" type="number" min="0" placeholder="0"></div>
+  </div>
+  <label for="k_pen">Penerima</label>
+  <input id="k_pen">
+  <label for="k_rek">Rekening tujuan</label>
+  <input id="k_rek" placeholder="BNI - 1234567890">
+  <div class="hint">Saldo (kolom Grand) dihitung otomatis. Baris baru ditaruh di atas baris "Sisa Saldo".</div>
+  <button id="saveKas" class="save" type="button" style="background:var(--purple)">Simpan transaksi</button>
+</form>
+
+<script>
+var META = null, KEY = 'pengiriman', CURRENT = [];
+var COLORS = { pengiriman: 'var(--green)', pengajuan: 'var(--blue)', pencairan: 'var(--orange)' };
+function $(id) { return document.getElementById(id); }
+function msg(text, ok) { var m = $('msg'); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; if (ok) setTimeout(function(){ m.className='msg'; }, 6000); }
+function fail(e) { msg('Gagal: ' + (e && e.message ? e.message : e), false); document.querySelectorAll('.save').forEach(function(b){ b.disabled=false; }); }
+function opt(sel, items, val, text) {
+  sel.innerHTML = '';
+  items.forEach(function (x) { var o = document.createElement('option'); o.value = val(x); o.textContent = text(x); sel.appendChild(o); });
+}
+
+function loadMeta() {
+  google.script.run.withSuccessHandler(function (m) {
+    META = m;
+    opt($('wilList'), m.wilayah, function(x){return x;}, function(x){return x;});
+    $('k_tgl').value = new Date().toISOString().slice(0,10);
+    pilihTab(KEY);
+  }).withFailureHandler(fail).getMeta();
+}
+
+function pilihTab(k) {
+  KEY = k;
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
+  $('wide').style.display = k === 'kas' ? 'none' : '';
+  $('kas').style.display = k === 'kas' ? '' : 'none';
+  if (k === 'kas' || !META) return;
+  var t = META[k];
+  opt($('nama'), t.names, function(x){return x.row;}, function(x){return x.name + (x.area ? ' · ' + x.area : '');});
+  opt($('periode'), t.periods, function(x){return x.col;}, function(x){return x.label;});
+  var cur = t.periods.map(function(p){return p.label.toLowerCase();}).indexOf(String(META.current||'').toLowerCase());
+  $('periode').selectedIndex = cur >= 0 ? cur : t.periods.length - 1;   // default: periode sekarang
+  $('saveWide').style.background = COLORS[k];
+  muatIsian();
+}
+
+function muatIsian() {
+  $('fields').innerHTML = '<div class="hint">Memuat…</div>';
+  google.script.run.withSuccessHandler(function (fs) {
+    CURRENT = fs;
+    var box = $('fields'); box.innerHTML = '';
+    var filled = fs.filter(function(f){ return f.display; });
+    $('now').style.display = filled.length ? 'block' : 'none';
+    $('now').textContent = filled.length ? 'Sudah terisi: ' + filled.map(function(f){ return f.name + ' ' + f.display; }).join(' · ') : '';
+    fs.forEach(function (f) {
+      var id = 'f_' + f.col;
+      var lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = f.name + (f.formula ? ' (otomatis)' : '');
+      var inp = document.createElement('input'); inp.id = id; inp.dataset.col = f.col;
+      if (f.formula) { inp.readOnly = true; inp.value = f.display; }
+      else if (f.isDate) { inp.type = 'date'; inp.value = f.value || ''; }
+      else if (f.isNumber) { inp.type = 'number'; inp.value = f.value === '' ? '' : f.value; }
+      else { inp.value = f.value || ''; if (/resi/i.test(f.name)) inp.placeholder = 'J&T JD0123456789'; }
+      inp.dataset.orig = inp.value;
+      box.appendChild(lab); box.appendChild(inp);
+    });
+  }).withFailureHandler(fail).getEntry(KEY, Number($('nama').value), Number($('periode').value));
+}
+
+function simpanWide() {
+  var vals = {}, n = 0;
+  document.querySelectorAll('#fields input').forEach(function (i) {
+    if (!i.readOnly && i.value !== i.dataset.orig) { vals[i.dataset.col] = i.value; n++; }
+  });
+  if (!n) { msg('Belum ada yang diubah.', false); return; }
+  $('saveWide').disabled = true;
+  google.script.run.withSuccessHandler(function (r) {
+    $('saveWide').disabled = false;
+    msg('Tersimpan (' + r.written + ' kolom) untuk ' + $('nama').selectedOptions[0].text + ', ' + $('periode').selectedOptions[0].text + '.' +
+        (r.skipped.length ? ' Dilewati karena berumus: ' + r.skipped.join(', ') : ''), true);
+    muatIsian();
+  }).withFailureHandler(fail).saveEntry(KEY, Number($('nama').value), vals);
+}
+
+function simpanKas() {
+  var t = { tanggal: $('k_tgl').value, keterangan: $('k_ket').value.trim(), wilayah: $('k_wil').value.trim(),
+            masuk: $('k_masuk').value, keluar: $('k_keluar').value, penerima: $('k_pen').value.trim(), rekening: $('k_rek').value.trim() };
+  if (!t.keterangan) { msg('Keterangan wajib diisi.', false); return; }
+  if (!t.masuk && !t.keluar) { msg('Isi Masuk atau Keluar.', false); return; }
+  $('saveKas').disabled = true;
+  google.script.run.withSuccessHandler(function (r) {
+    $('saveKas').disabled = false;
+    msg('Transaksi tersimpan di baris ' + r.row + '. Saldo sekarang Rp ' + Number(r.saldo).toLocaleString('id-ID') + '.', true);
+    ['k_masuk','k_keluar','k_pen','k_rek'].forEach(function(id){ $(id).value=''; });
+  }).withFailureHandler(fail).addTransaksi(t);
+}
+
+document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { pilihTab(b.dataset.k); }; });
+$('nama').onchange = muatIsian;
+$('periode').onchange = muatIsian;
+$('saveWide').onclick = simpanWide;
+$('saveKas').onclick = simpanKas;
+loadMeta();
+</script>
+</body>
+</html>
