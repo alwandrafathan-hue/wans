@@ -28,6 +28,9 @@ function onOpen() {
     .addSeparator()
     .addItem('🌐 Buka website dashboard', 'bukaWebsite')
     .addItem('🔐 Atur PIN website', 'aturPinWebsite')
+    .addSeparator()
+    .addItem('📋 Siapkan Form Pengajuan & LPJ', 'siapkanForm')
+    .addItem('📋 Link form petugas', 'bukaForm')
     .addToUi();
 }
 

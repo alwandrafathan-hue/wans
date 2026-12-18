@@ -12,9 +12,11 @@
 
 var WEB_JUDUL = 'Monitoring Keuangan Agroman';
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('App')
-    .setTitle(WEB_JUDUL)
+function doGet(e) {
+  // ?page=form = Form Pengajuan & LPJ untuk agroman / manager area (lihat Form.gs).
+  var form = e && e.parameter && e.parameter.page === 'form';
+  return HtmlService.createHtmlOutputFromFile(form ? 'Form' : 'App')
+    .setTitle(form ? FORM_JUDUL : WEB_JUDUL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     // Supaya bisa dibungkus di situs sendiri (Netlify / GitHub Pages) lewat iframe.
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
