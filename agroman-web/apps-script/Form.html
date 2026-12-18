@@ -144,6 +144,10 @@ td input[readonly]{background:#f6f8fc}
 .bar .in{max-width:1180px;margin:0 auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .bar .grow{flex:1;min-width:120px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.2);max-width:92vw;text-align:center}
+.dlg{position:fixed;inset:0;z-index:70;background:rgba(22,32,58,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg-box{background:#fff;border-radius:20px;padding:20px;max-width:400px;width:100%;box-shadow:0 24px 60px rgba(10,30,80,.3)}
+.dlg-box p{margin:0 0 16px;font-size:15px;line-height:1.5}
+.dlg-act{display:flex;gap:8px;justify-content:flex-end}
 .timeline{font-size:12px;color:#475467;line-height:1.7}
 
 @media (max-width:720px){
@@ -205,6 +209,8 @@ td input[readonly]{background:#f6f8fc}
 </div>
 
 <div id="toast" class="toast hide" role="status"></div>
+<div id="dlg" class="dlg hide" role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="dlg-box"><p id="dlgMsg"></p>
+  <div class="dlg-act"><button class="btn ghost" id="dlgNo" type="button">Batal</button><button class="btn main" id="dlgYa" type="button">Ya</button></div></div></div>
 
 <script>
 /* ======================= Util ======================= */
@@ -301,10 +307,21 @@ function render() {
 }
 $('tabs').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-tab]'); if (!b) return;
-  if (S.form && S.form.ubah && !confirmLeave()) return;
-  S.form = null; S.tab = b.getAttribute('data-tab'); render();
+  confirmLeave().then(function (ok) { if (!ok) return; S.form = null; S.tab = b.getAttribute('data-tab'); render(); });
 });
-function confirmLeave() { return !S.form.kotor || window.confirm('Isian belum disimpan. Tinggalkan halaman ini? (Cadangan tetap tersimpan di perangkat.)'); }
+function confirmLeave() { return !S.form || !S.form.kotor ? Promise.resolve(true) : tanya('Isian belum disimpan. Tinggalkan halaman ini? Cadangan tetap tersimpan di perangkat ini.', 'Tinggalkan'); }
+
+/* Dialog konfirmasi di dalam halaman (pengganti confirm bawaan browser). */
+function tanya(pesan, ya) {
+  return new Promise(function (ok) {
+    var d = $('dlg'); $('dlgMsg').textContent = pesan; $('dlgYa').textContent = ya || 'Ya, lanjutkan';
+    d.classList.remove('hide'); $('dlgYa').focus();
+    function tutup(v) { d.classList.add('hide'); $('dlgYa').onclick = $('dlgNo').onclick = null; document.removeEventListener('keydown', esc_); ok(v); }
+    function esc_(e) { if (e.key === 'Escape') tutup(false); }
+    $('dlgYa').onclick = function () { tutup(true); }; $('dlgNo').onclick = function () { tutup(false); };
+    document.addEventListener('keydown', esc_);
+  });
+}
 
 /* ======================= Beranda ======================= */
 function cari(list, agroman, periode) { return list.filter(function (x) { return x.agroman === agroman && x.periode === periode; })[0]; }
@@ -442,6 +459,7 @@ function unduhCsv() {
   a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\n')], { type: 'text/csv' }));
   a.download = 'monitoring-pengajuan-lpj-' + S.monPer.replace(/\s+/g, '-') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
+  try { navigator.clipboard.writeText(L.join('\n')).then(function () { toast('CSV diunduh dan disalin ke clipboard'); }, function () {}); } catch (e) {}
 }
 
 /* ======================= Buka / buat form ======================= */
@@ -624,12 +642,12 @@ function ringkasLpj(f) {
 /* ======================= Isian & hitung ======================= */
 function pasangForm() {
   var f = S.form;
-  $('fBack').addEventListener('click', function () { if (f.ubah && !confirmLeave()) return; S.form = null; render(); });
+  $('fBack').addEventListener('click', function () { confirmLeave().then(function (ok) { if (ok) { S.form = null; render(); } }); });
   if ($('cPulih')) $('cPulih').addEventListener('click', function () { pulihkan(f, f.cadangan.data); f.kegiatan.forEach(function (k) { f.buka[k.tanggal + k.sesi] = true; }); f.cadangan = null; f.kotor = true; renderForm(); toast('Isian dipulihkan'); });
   if ($('cBuang')) $('cBuang').addEventListener('click', function () { hapusCadangan(f); f.cadangan = null; renderForm(); });
   if ($('iPer')) $('iPer').addEventListener('change', function () { f.periode = this.value; f.kegiatan = []; f.buka = {}; cadangkan(); renderForm(); if (f.jenis === 'lpj') isiDariRencana(true); });
   if ($('iAg')) $('iAg').addEventListener('change', function () { f.agroman = this.value; cadangkan(); if (f.jenis === 'lpj') isiDariRencana(true); });
-  if ($('bSalin')) $('bSalin').addEventListener('click', function () { if (!f.kegiatan.length || confirm('Ganti isian realisasi dengan rencana kegiatan dari pengajuan?')) isiDariRencana(false); });
+  if ($('bSalin')) $('bSalin').addEventListener('click', function () { (f.kegiatan.length ? tanya('Ganti isian realisasi dengan rencana kegiatan dari pengajuan?', 'Ganti') : Promise.resolve(true)).then(function (ok) { if (ok) isiDariRencana(false); }); });
   if ($('bTambahBukti')) $('bTambahBukti').addEventListener('click', function () {
     var last = f.bukti[f.bukti.length - 1];
     f.bukti.push({ tanggal: last ? last.tanggal : '', kategori: 'BBM', uraian: '', nilai: 0, lokasi: last ? last.lokasi : '', keterangan: '', foto: '', pihak3: false });
@@ -646,7 +664,7 @@ function pasangForm() {
     var s = e.target.closest('[data-ses]');
     if (s) { var k = s.getAttribute('data-ses').replace('|', ''); f.buka[k] = !f.buka[k]; renderForm(); var el = document.querySelector('[data-key="' + s.getAttribute('data-ses') + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); return; }
     var h = e.target.closest('[data-hapus]');
-    if (h && confirm('Hapus bukti no. ' + (+h.getAttribute('data-hapus') + 1) + '?')) { f.bukti.splice(+h.getAttribute('data-hapus'), 1); cadangkan(); renderForm(); }
+    if (h) tanya('Hapus bukti no. ' + (+h.getAttribute('data-hapus') + 1) + '?', 'Hapus').then(function (ok) { if (ok) { f.bukti.splice(+h.getAttribute('data-hapus'), 1); cadangkan(); renderForm(); } });
   });
   v.addEventListener('input', function (e) { if (S.form) onInput(e); });
   v.addEventListener('change', function (e) {
@@ -778,7 +796,7 @@ function renderBar() {
   if (!h) return $('bar').classList.add('hide');
   $('barIn').innerHTML = h; $('bar').classList.remove('hide');
   if ($('bDraf')) $('bDraf').onclick = function () { simpan(false, this); };
-  if ($('bKirim')) $('bKirim').onclick = function () { if (confirm('Kirim ke Manager Area? Setelah dikirim, form tidak bisa diubah kecuali diminta revisi.')) simpan(true, this); };
+  if ($('bKirim')) $('bKirim').onclick = function () { var b = this; tanya('Kirim ke Manager Area? Setelah dikirim, form tidak bisa diubah kecuali diminta revisi.', 'Kirim').then(function (ok) { if (ok) simpan(true, b); }); };
   if ($('bUlang')) $('bUlang').onclick = function () { var b = this; b.disabled = true; call('formKirimUlang', S.token, f.id).then(function (m) { toast(m, 5000); return muat(false).then(function () { buka('pengajuan', f.id); }); }).catch(function (e) { toast(e.message, 5000); }).then(function () { b.disabled = false; }); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-putus]'), function (b) { b.onclick = function () { putuskan(b.getAttribute('data-putus'), b); }; });
 }
@@ -800,7 +818,10 @@ function putuskan(k, btn) {
   if (k !== 'setuju' && !cat.trim()) { alertBox('Tulis alasan / catatan untuk agroman.'); $('iPutus').focus(); return; }
   var teks = { setuju: 'Setujui', revisi: 'Kembalikan untuk revisi', tolak: 'Tolak' }[k];
   var nilai = f.jenis === 'pengajuan' ? (k === 'setuju' ? ' dengan ACC ' + rp(f.item.reduce(function (a, x) { return a + x.accIn; }, 0)) : '') : '';
-  if (!confirm(teks + ' ' + (f.jenis === 'lpj' ? 'LPJ' : 'pengajuan') + ' ' + f.agroman + ' (' + f.periode + ')' + nilai + '?')) return;
+  tanya(teks + ' ' + (f.jenis === 'lpj' ? 'LPJ' : 'pengajuan') + ' ' + f.agroman + ' (' + f.periode + ')' + nilai + '?', teks).then(function (ok) { if (ok) kirimPutusan(k, btn, cat, teks); });
+}
+function kirimPutusan(k, btn, cat, teks) {
+  var f = S.form;
   btn.disabled = true;
   var acc = f.jenis === 'pengajuan' ? f.item.map(function (x) { return x.accIn; }) : null;
   var klaim = f.jenis === 'lpj' ? f.bukti.map(function (b) { return { diterima: b.terima !== false, nilai: b.terima === false ? 0 : b.diakuiIn }; }) : null;
