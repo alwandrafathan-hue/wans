@@ -70,3 +70,12 @@ Petugas yang masuk ke aplikasi manajer, atau manajer yang masuk ke aplikasi petu
 
 Data tetap tersimpan di Agroman Database. Kalau form di-deploy ulang dengan URL `/exec` baru, ubah `config.js` lalu unggah ulang folder.
 Catatan: Google tetap menampilkan baris kecil "This application was created by a Google Apps Script user" di atas form.
+
+## Buka Dashboard keuangan tanpa login ulang
+
+Di aplikasi manajer (Beranda, Monitoring, dan rincian kartu) ada tombol **💸 Buka Dashboard keuangan**.
+Tombol ini meminta tiket sekali pakai (berlaku 2 menit) ke form, lalu membuka Dashboard Uang Muka & LPJ dengan `?sso=<tiket>`.
+Dashboard (project Apps Script "Dashboard Agroman") menukar tiket itu ke form lewat `UrlFetchApp` (`?cekTiket=`), lalu membuat sesi 6 jam
+untuk username yang sama di tab Pengguna. Kode di dashboard: `masukDariForm_`, `sisipSesi_`, `izinkanSso`, dan `doGet` yang membaca `sso`.
+Kalau URL form `/exec` berubah, ubah `FORM_URL` di dashboard; kalau URL dashboard berubah, ubah `DASHBOARD_URL` di `Kode.gs` form.
+Dashboard di-deploy dengan akses "Siapa saja yang memiliki Akun Google", jadi HP manajer perlu masuk ke akun Google.
