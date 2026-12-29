@@ -76,6 +76,11 @@ button{cursor:pointer}
 .kpi .l{font-size:12px;font-weight:600;opacity:.95}
 .kpi .v{font-size:21px;font-weight:800;margin-top:6px;letter-spacing:-.3px}
 .kpi .s{font-size:12px;opacity:.92;margin-top:3px}
+button.kpi{border:0;font:inherit;text-align:left;cursor:pointer;width:100%}
+button.kpi:hover{filter:brightness(1.05)}
+button.kpi:focus-visible{outline:3px solid #16203a;outline-offset:2px}
+button.kpi.on{outline:3px solid #16203a;outline-offset:2px}
+.kpi .go{font-size:11px;opacity:.9;margin-top:6px;font-weight:700}
 .g1{background:linear-gradient(135deg,#12b76a,#06b6d4)}.g2{background:linear-gradient(135deg,#2e7dff,#8b5cf6)}
 .g3{background:linear-gradient(135deg,#ff7a00,#f43f8e)}.g4{background:linear-gradient(135deg,#8b5cf6,#f43f8e)}
 .g5{background:linear-gradient(135deg,#06b6d4,#2e7dff)}.g6{background:linear-gradient(135deg,#f59e0b,#ff7a00)}
@@ -419,15 +424,42 @@ function kpiPeriode(per) {
   var sum = function (l, k, st) { return l.filter(function (x) { return !st || x.status === st; }).reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
   var nAg = S.data.agroman.length;
   var setuju = pg.filter(function (x) { return x.status === 'Disetujui'; }).length;
+  var aktif = S.filter.kpi;
   return '<div class="kpis">' +
-    k('g2', '🧾 Pengajuan masuk', pg.filter(function (x) { return x.status !== 'Draf'; }).length + ' / ' + nAg, setuju + ' disetujui · ' + esc(per)) +
-    k('g5', '💰 Total diajukan', rp(sum(pg.filter(function (x) { return x.status !== 'Draf'; }), 'total')), 'semua status kecuali draf') +
-    k('g1', '✅ Total ACC', rp(sum(pg, 'acc', 'Disetujui')), 'kolom acc di tab Periode') +
-    k('g3', '📑 LPJ masuk', lp.filter(function (x) { return x.status !== 'Draf'; }).length + ' / ' + nAg, lp.filter(function (x) { return x.status === 'Disetujui'; }).length + ' disetujui') +
-    k('g6', '🧮 Realisasi (bukti)', rp(sum(lp.filter(function (x) { return x.status !== 'Draf'; }), 'total')), 'diakui ' + rp(sum(lp, 'diakui', 'Disetujui'))) +
+    k('aju', 'g2', '🧾 Pengajuan masuk', pg.filter(function (x) { return x.status !== 'Draf'; }).length + ' / ' + nAg, setuju + ' disetujui · ' + esc(per)) +
+    k('total', 'g5', '💰 Total diajukan', rp(sum(pg.filter(function (x) { return x.status !== 'Draf'; }), 'total')), 'semua status kecuali draf') +
+    k('acc', 'g1', '✅ Total ACC', rp(sum(pg, 'acc', 'Disetujui')), 'kolom acc di tab Periode') +
+    k('lpj', 'g3', '📑 LPJ masuk', lp.filter(function (x) { return x.status !== 'Draf'; }).length + ' / ' + nAg, lp.filter(function (x) { return x.status === 'Disetujui'; }).length + ' disetujui') +
+    k('real', 'g6', '🧮 Realisasi (bukti)', rp(sum(lp.filter(function (x) { return x.status !== 'Draf'; }), 'total')), 'diakui ' + rp(sum(lp, 'diakui', 'Disetujui'))) +
     '</div>';
-  function k(g, l, v, s) { return '<div class="kpi ' + g + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>'; }
+  function k(id, g, l, v, s) { return '<button type="button" class="kpi ' + g + (aktif === id ? ' on' : '') + '" data-kpi="' + id + '" aria-pressed="' + (aktif === id) + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div><div class="go">' + (aktif === id ? 'Tutup rincian ✕' : 'Lihat rincian ›') + '</div></button>'; }
 }
+/* Rincian di bawah kartu: daftar pengajuan / LPJ periode itu, tiap baris langsung membuka form-nya. */
+var KPI_RINCI = {
+  aju: ['Pengajuan masuk', function (pg) { return pg.filter(function (x) { return x.status !== 'Draf'; }); }, 'pengajuan'],
+  total: ['Semua pengajuan diajukan', function (pg) { return pg.filter(function (x) { return x.status !== 'Draf'; }); }, 'pengajuan'],
+  acc: ['Pengajuan disetujui (ACC)', function (pg) { return pg.filter(function (x) { return x.status === 'Disetujui'; }); }, 'pengajuan'],
+  lpj: ['LPJ masuk', function (pg, lp) { return lp.filter(function (x) { return x.status !== 'Draf'; }); }, 'lpj'],
+  real: ['Realisasi bukti LPJ', function (pg, lp) { return lp.filter(function (x) { return x.status !== 'Draf'; }); }, 'lpj']
+};
+function rinciKpi(per) {
+  var id = S.filter.kpi, d = KPI_RINCI[id]; if (!d) return '';
+  var pg = S.data.pengajuan.filter(function (x) { return x.periode === per && (!S.filter.wil || String(x.wilayah).toUpperCase() === S.filter.wil); });
+  var lp = S.data.lpj.filter(function (x) { return x.periode === per && (!S.filter.wil || String(x.wilayah).toUpperCase() === S.filter.wil); });
+  var list = d[1](pg, lp), sudah = {};
+  list.forEach(function (x) { sudah[x.pid] = 1; });
+  var belum = d[2] && id !== 'acc' ? S.data.agroman.filter(function (a) { return !sudah[a.pid] && (!S.filter.wil || String(a.wilayah).toUpperCase() === S.filter.wil); }) : [];
+  return '<div class="card" id="rinci"><div class="hd"><h2 class="grow">' + esc(d[0]) + ' · ' + esc(per) + '</h2><span class="tag t-go">' + list.length + '</span><button class="btn ghost sm" data-kpi="' + id + '">Tutup</button></div>' +
+    (list.length ? daftar(list) : '<div class="empty"><b>Belum ada</b>Belum ada data untuk periode ini.</div>') +
+    (belum.length ? '<p class="small" style="margin:12px 0 6px"><b>Belum mengirim (' + belum.length + '):</b> ' + belum.map(function (a) { return esc(a.nama); }).join(', ') + '</p>' : '') + '</div>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-kpi]'); if (!b) return;
+  var id = b.getAttribute('data-kpi');
+  S.filter.kpi = S.filter.kpi === id ? '' : id;
+  render();
+  if (S.filter.kpi) setTimeout(function () { var r = $('rinci'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+});
 function vMonitor() {
   var f = S.filter, per = f.periode && f.periode !== 'Semua periode' ? f.periode : S.data.sekarang;
   var wil = {}; S.data.agroman.forEach(function (a) { wil[String(a.wilayah).toUpperCase()] = 1; });
@@ -439,7 +471,7 @@ function vMonitor() {
   });
   S.monRows = rows; S.monPer = per;
   var tot = rows.reduce(function (t, r) { t.p += r.pg && r.pg.status !== 'Draf' ? r.pg.total : 0; t.a += r.acc; t.r += r.real; t.s += r.sisa || 0; return t; }, { p: 0, a: 0, r: 0, s: 0 });
-  $('view').innerHTML = kpiPeriode(per) +
+  $('view').innerHTML = kpiPeriode(per) + rinciKpi(per) +
     '<div class="card"><div class="hd"><h2 class="grow">Monitoring per agroman</h2>' +
     '<select class="pill" id="mPer" aria-label="Periode">' + S.data.periode.map(function (p) { return '<option' + (p === per ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' +
     '<select class="pill" id="mWil" aria-label="Wilayah"><option value="">Semua wilayah</option>' + Object.keys(wil).sort().map(function (w) { return '<option' + (w === f.wil ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select>' +
