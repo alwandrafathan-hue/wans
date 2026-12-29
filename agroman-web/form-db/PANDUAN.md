@@ -47,3 +47,17 @@ Kalau ID spreadsheet berubah, isi Script Property `DB_ID` dengan ID baru.
 - Baris dengan `file_pengajuan`/`file_lpj` = `Form` sebaiknya tidak ditimpa oleh Sinkron Drive. Periksa script
   Sinkron Drive bila periode yang sama juga punya file Excel.
 - Uji: `node agroman-web/uji/form-db.test.js` (memakai tiruan database).
+
+## Jadikan aplikasi di HP Android (PWA)
+
+Folder `agroman-web/situs-form` adalah pembungkus kecil supaya form bisa di-install sebagai aplikasi **"Form Agroman"**,
+dengan ikon sendiri dan tampilan layar penuh tanpa address bar.
+
+1. Buka `situs-form/config.js`, ganti `TEMPEL_URL_FORM_DI_SINI` dengan URL `/exec` form (langkah 4 di atas).
+2. Buka <https://app.netlify.com/drop>, masuk atau daftar gratis, lalu seret **folder `situs-form`** ke halaman itu.
+3. Ganti nama situs di **Site configuration → Change site name**, misalnya `form-agroman`, sehingga alamatnya `form-agroman.netlify.app`.
+4. Bagikan alamat itu ke agroman. Di Chrome Android akan muncul tombol **Pasang aplikasi** (atau lewat menu ⋮ → *Instal aplikasi*).
+   Setelah dipasang, "Form Agroman" muncul di daftar aplikasi HP.
+
+Data tetap tersimpan di Agroman Database. Kalau form di-deploy ulang dengan URL `/exec` baru, ubah `config.js` lalu unggah ulang folder.
+Catatan: Google tetap menampilkan baris kecil "This application was created by a Google Apps Script user" di atas form.
