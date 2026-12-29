@@ -42,7 +42,7 @@
   <h1>Form Pengajuan & LPJ</h1>
   <p id="msg">Memuat form…</p>
   <div id="setup"></div>
-  <small>Pengajuan · LPJ · Persetujuan · Monitoring</small>
+  <small>Aplikasi petugas · Pengajuan · LPJ</small>
 </div>
 <iframe id="app" title="Form Pengajuan & LPJ Agroman" allow="clipboard-write; camera"></iframe>
 
@@ -61,7 +61,7 @@
     document.getElementById('setup').innerHTML = '<div class="setup"><b>Langkah terakhir:</b> buka file <code>config.js</code>, tempel link Aplikasi web Form Pengajuan & LPJ dari Apps Script (berakhiran <code>/exec</code>), lalu unggah ulang folder ini.</div>';
     return;
   }
-  app.src = url;
+  app.src = url + (window.APP_MODE ? '?app=' + encodeURIComponent(window.APP_MODE) : '');
   app.onload = function () { app.classList.add('on'); setTimeout(function () { splash.classList.add('off'); }, 250); };
   setTimeout(function () { app.classList.add('on'); splash.classList.add('off'); }, 12000);
 

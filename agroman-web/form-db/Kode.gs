@@ -191,11 +191,15 @@ function formInfo() {
   return { judul: JUDUL, item: itemBaku_(), kategori: KATEGORI_BUKTI, periode: daftarPeriode_(), sekarang: labelDariKunci_(kunciSekarang_()), dashboardUrl: '' };
 }
 
-function formMasuk(username, password, ingat) {
+/** app: 'petugas' (aplikasi Form Agroman) | 'manajer' (aplikasi Agroman Manajer) | '' (semua peran). */
+function formMasuk(username, password, ingat, app) {
   var r = pengguna_(username);
   var ok = r && String(r.password || '') !== '' && String(r.password) === String(password || '');
   if (!ok) { Utilities.sleep(800); throw new Error('Username atau password salah.'); }
-  var u = info_(r), exp = Date.now() + (ingat ? 30 : 1) * 864e5;
+  var u = info_(r);
+  if (app === 'petugas' && u.peran !== 'agroman' && u.peran !== 'admin') throw new Error('Aplikasi ini khusus petugas. Manajer silakan pakai aplikasi Agroman Manajer.');
+  if (app === 'manajer' && u.peran === 'agroman') throw new Error('Aplikasi ini khusus manajer. Petugas silakan pakai aplikasi Form Agroman.');
+  var exp = Date.now() + (ingat ? 30 : 1) * 864e5;
   return { token: exp + '.' + Utilities.base64EncodeWebSafe(u.username) + '.' + tanda_(exp + '|' + u.username), exp: exp, user: u };
 }
 
@@ -267,8 +271,9 @@ function kegKeKlien_(rows) {
   });
 }
 
+/** Petugas pemilik (dan admin) boleh merevisi kapan saja; revisi setelah dikirim membatalkan ACC dan perlu persetujuan ulang. */
+function sudahDikirim_(status) { return !!status && status !== 'Draf' && status !== 'Dikembalikan'; }
 function bisaUbah_(u, pid, status) {
-  if (status && status !== 'Draf' && status !== 'Dikembalikan') return false;
   return u.peran === 'admin' || (u.peran === 'agroman' && u.ids.indexOf(pid) >= 0);
 }
 function bisaPutus_(u, pid, status) { return status === 'Diajukan' && u.peran !== 'agroman' && bolehLihat_(u, pid); }
@@ -356,8 +361,8 @@ function siapkan_(u, d, jenis) {
   var per = d.id ? pecahId_(d.id).per : kunciDariLabel_(d.periode);
   var x = barisPeriode_(pid, per);
   var st = jenis === 'lpj' ? statusLpj_(x.r) : statusAju_(x.r);
-  if (!bisaUbah_(u, pid, st)) throw new Error((jenis === 'lpj' ? 'LPJ' : 'Pengajuan') + ' ' + labelDariKunci_(per) + ' sudah berstatus ' + st + ' dan tidak bisa diubah.');
-  return { pid: pid, per: per, t: x.t, r: x.r };
+  if (!bisaUbah_(u, pid, st)) throw new Error('Anda tidak berwenang mengubah ' + (jenis === 'lpj' ? 'LPJ' : 'pengajuan') + ' ini.');
+  return { pid: pid, per: per, t: x.t, r: x.r, sebelum: st, accLama: angka_(x.r.acc) };
 }
 
 function kegDariKlien_(list, pid, per, jenis) {
@@ -392,6 +397,7 @@ function formSimpanPengajuan(token, d, kirim) {
   try {
     d = d || {};
     var s = siapkan_(u, d, 'pengajuan');
+    if (sudahDikirim_(s.sebelum) && !kirim) throw new Error('Pengajuan ini sudah dikirim. Simpan perubahan lewat tombol "Kirim revisi".');
     var baku = itemBaku_();
     var items = (d.item || []).map(function (x) {
       var it = baku.filter(function (b) { return b.item === x.item; })[0];
@@ -418,8 +424,9 @@ function formSimpanPengajuan(token, d, kirim) {
     r.status_aju = kirim ? 'Diajukan' : 'Draf';
     r.catatan = [d.konfirmasiPic ? 'Sudah konfirmasi PIC' : '', String(d.catatan || '').trim()].filter(String).join(' · ');
     ubah_(x.t, r);
-    if (kirim) log_(s.pid, s.per, 'Pengajuan', 'Diajukan', oleh_(u), 'Form · Rp ' + total.toLocaleString('id-ID') + (w.length ? ' · ' + w.join('; ') : ''));
-    return { id: s.pid + '|' + s.per, status: r.status_aju, peringatan: w };
+    var rev = sudahDikirim_(s.sebelum) ? 'Revisi oleh petugas (sebelumnya ' + s.sebelum + (s.sebelum === 'Disetujui' ? ', ACC Rp ' + s.accLama.toLocaleString('id-ID') + ' dibatalkan' : '') + ') · ' : '';
+    if (kirim) log_(s.pid, s.per, 'Pengajuan', 'Diajukan', oleh_(u), rev + 'Form · Rp ' + total.toLocaleString('id-ID') + (w.length ? ' · ' + w.join('; ') : ''));
+    return { id: s.pid + '|' + s.per, status: r.status_aju, peringatan: w, revisi: !!rev };
   } finally { lock.releaseLock(); }
 }
 
@@ -432,6 +439,7 @@ function formSimpanLpj(token, d, kirim) {
   try {
     d = d || {};
     var s = siapkan_(u, d, 'lpj'), b = batas_(s.per);
+    if (sudahDikirim_(s.sebelum) && !kirim) throw new Error('LPJ ini sudah dikirim. Simpan perubahan lewat tombol "Kirim revisi".');
     pastikanKolom_('Bukti', ['pihak3', 'klaim', 'nilai_diakui']);
     var bukti = (d.bukti || []).filter(function (x) { return angka_(x.nilai) || String(x.uraian || '').trim(); }).map(function (x, i) {
       var fid = (String(x.foto || '').match(/\/d\/([\w-]+)/) || [])[1] || '';
@@ -462,7 +470,7 @@ function formSimpanLpj(token, d, kirim) {
     r.file_lpj = 'Form';
     r.status_lpj = kirim ? 'Diajukan' : 'Draf';
     ubah_(x.t, r);
-    if (kirim) log_(s.pid, s.per, 'LPJ', 'Diajukan', oleh_(u), 'Form · bukti Rp ' + total.toLocaleString('id-ID') + (r.resi ? ' · resi ' + r.resi : ''));
+    if (kirim) log_(s.pid, s.per, 'LPJ', 'Diajukan', oleh_(u), (sudahDikirim_(s.sebelum) ? 'Revisi oleh petugas (sebelumnya ' + s.sebelum + ') · ' : '') + 'Form · bukti Rp ' + total.toLocaleString('id-ID') + (r.resi ? ' · resi ' + r.resi : ''));
     return { id: s.pid + '|' + s.per, status: r.status_lpj };
   } finally { lock.releaseLock(); }
 }

@@ -180,7 +180,7 @@ td input[readonly]{background:#f6f8fc}
   <div class="login-card">
     <div class="brand">
       <svg width="46" height="46" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#12b76a"/><path d="M18 40c8-1 14-7 16-16 2 9 6 14 12 16-6 1-10 5-12 10-2-5-8-9-16-10z" fill="#fff"/></svg>
-      <div><b>Form Pengajuan & LPJ</b><span>Agroman · tersambung ke Agroman Database</span></div>
+      <div><b id="lJudul">Form Pengajuan & LPJ</b><span id="lSub">Agroman · tersambung ke Agroman Database</span></div>
     </div>
     <form id="fLogin" autocomplete="on">
       <div class="fld"><label for="lNama">Username</label><input id="lNama" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
@@ -247,12 +247,19 @@ function call(fn) {
 }
 
 /* ======================= State ======================= */
-var S = { token: null, info: null, data: null, tab: 'home', form: null, filter: {} };
+var S = { token: null, info: null, data: null, tab: 'home', form: null, filter: {}, app: '' };
+/* Mode aplikasi dari ?app=petugas | ?app=manajer (dipasang oleh aplikasi Form Agroman / Agroman Manajer). */
+var APP_TEKS = { petugas: ['Form Agroman', 'Aplikasi petugas · pengajuan & LPJ'], manajer: ['Agroman Manajer', 'Monitoring, revisi & persetujuan'] };
+function aturApp(a) {
+  S.app = APP_TEKS[a] ? a : '';
+  if (S.app) { $('lJudul').textContent = APP_TEKS[S.app][0]; $('lSub').textContent = APP_TEKS[S.app][1]; document.title = APP_TEKS[S.app][0]; }
+}
+function sudahDikirim(st) { return !!st && st !== 'Draf' && st !== 'Dikembalikan'; }
 
-function simpanSesi(r) { try { localStorage.setItem('formSesi', JSON.stringify({ token: r.token, exp: r.exp })); } catch (e) {} }
-function ambilSesi() { try { var s = JSON.parse(localStorage.getItem('formSesi') || 'null'); return s && s.exp > Date.now() ? s.token : null; } catch (e) { return null; } }
+function simpanSesi(r) { try { localStorage.setItem('formSesi' + S.app, JSON.stringify({ token: r.token, exp: r.exp })); } catch (e) {} }
+function ambilSesi() { try { var s = JSON.parse(localStorage.getItem('formSesi' + S.app) || 'null'); return s && s.exp > Date.now() ? s.token : null; } catch (e) { return null; } }
 function keluar(habis) {
-  try { localStorage.removeItem('formSesi'); } catch (e) {}
+  try { localStorage.removeItem('formSesi' + S.app); } catch (e) {}
   S.token = null; S.data = null;
   $('app').classList.add('hide'); $('login').classList.remove('hide');
   if (habis) { $('lErr').textContent = 'Sesi berakhir. Silakan masuk lagi.'; $('lErr').classList.remove('hide'); }
@@ -261,7 +268,7 @@ function keluar(habis) {
 $('fLogin').addEventListener('submit', function (ev) {
   ev.preventDefault();
   var b = $('lBtn'); b.disabled = true; b.textContent = 'Memeriksa…'; $('lErr').classList.add('hide');
-  call('formMasuk', $('lNama').value, $('lPin').value, $('lIngat').checked).then(function (r) {
+  call('formMasuk', $('lNama').value, $('lPin').value, $('lIngat').checked, S.app).then(function (r) {
     S.token = r.token; simpanSesi(r); $('lPin').value = ''; return muat(true);
   }).catch(function (e) { $('lErr').textContent = e.message; $('lErr').classList.remove('hide'); })
     .then(function () { b.disabled = false; b.textContent = 'Masuk'; });
@@ -273,6 +280,8 @@ function muat(awal) {
   return Promise.all([S.info ? S.info : call('formInfo'), call('formData', S.token)]).then(function (r) {
     S.info = r[0]; S.data = r[1];
     var u = S.data.user;
+    if ((S.app === 'petugas' && u.peran !== 'agroman' && u.peran !== 'admin') || (S.app === 'manajer' && u.peran === 'agroman')) { keluar(false); $('lErr').textContent = S.app === 'petugas' ? 'Aplikasi ini khusus petugas.' : 'Aplikasi ini khusus manajer.'; $('lErr').classList.remove('hide'); return; }
+    if (S.app) document.querySelector('.top h1').textContent = APP_TEKS[S.app][0];
     $('uAv').textContent = u.nama.split(/\s+/).map(function (x) { return x[0]; }).slice(0, 2).join('').toUpperCase();
     $('uNama').textContent = u.nama; $('uPeran').textContent = u.peranLabel;
     $('upd').textContent = 'Diperbarui ' + S.data.diperbarui;
@@ -383,7 +392,7 @@ function vList() {
   var u = S.data.user, jenis = S.tab, list = S.data[jenis], f = S.filter;
   var per = ['Semua periode'].concat(S.data.periode);
   var rows = list.filter(function (x) { return (!f.periode || f.periode === 'Semua periode' || x.periode === f.periode) && (!f.status || x.status === f.status); });
-  var bisaBuat = u.peran === 'agroman' || u.peran === 'admin';
+  var bisaBuat = (u.peran === 'agroman' || u.peran === 'admin') && S.app !== 'manajer';
   $('view').innerHTML = '<div class="card"><div class="hd"><h2 class="grow">' + (jenis === 'lpj' ? '📑 LPJ (Pertanggungjawaban)' : '🧾 Pengajuan Anggaran') + '</h2>' +
     '<select class="pill" id="fPer" aria-label="Periode">' + per.map(function (p) { return '<option' + (p === f.periode ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' +
     '<select class="pill" id="fSt" aria-label="Status"><option value="">Semua status</option>' + Object.keys(STATUS_TEKS).map(function (s) { return '<option value="' + s + '"' + (s === f.status ? ' selected' : '') + '>' + STATUS_TEKS[s] + '</option>'; }).join('') + '</select>' +
@@ -480,7 +489,7 @@ function baru(jenis, periode) {
 function buka(jenis, id, pesan, lama) {
   toast('Membuka…', 1200);
   call('formAmbil', S.token, jenis, id).then(function (f) {
-    f.ubah = f.bolehUbah; f.catatanAgroman = f.catatanAgroman || ''; f.pid = f.pid || String(f.id).split('|')[0];
+    f.bolehUbah = f.bolehUbah && S.app !== 'manajer'; f.ubah = f.bolehUbah && !sudahDikirim(f.status); f.bisaRevisi = f.bolehUbah && sudahDikirim(f.status); f.catatanAgroman = f.catatanAgroman || ''; f.pid = f.pid || String(f.id).split('|')[0];
     if (f.jenis === 'pengajuan') f.item.forEach(function (x) { x.accIn = x.acc === null ? x.biaya : x.acc; });
     if (f.jenis === 'lpj') f.bukti.forEach(function (b) { b.terima = b.klaim !== 'Ditolak'; b.diakuiIn = b.diakui === null ? b.nilai : b.diakui; });
     bukaForm(f);
@@ -602,7 +611,7 @@ function gridKegiatan(f, ro, real) {
 }
 
 function tabelItem(f, ro) {
-  var putus = f.bolehPutus, tampilAcc = putus || f.status === 'Disetujui', huruf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var putus = f.bolehPutus, tampilAcc = putus || (f.status === 'Disetujui' && !f.ubah), huruf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   var baris = f.item.map(function (x, i) {
     var it = aturanItem(x), ket = it && it.ket ? '<div class="small">* ' + esc(it.ket) + '</div>' : '';
     var ur = x.baku ? '<b>' + esc(x.uraian || x.item) + '</b>' + ket
@@ -623,7 +632,7 @@ function tabelItem(f, ro) {
 
 function daftarBukti(f, ro) {
   if (!f.bukti.length) return '<div class="empty"><b>Belum ada bukti</b>' + (ro ? '' : 'Tekan ＋ Tambah bukti, lalu foto struk / nota.') + '</div>';
-  var putus = f.bolehPutus, sudah = f.status === 'Disetujui';
+  var putus = f.bolehPutus, sudah = f.status === 'Disetujui' && !f.ubah;
   return f.bukti.map(function (b, i) {
     var dis = ro ? ' disabled' : '';
     var img = b.foto ? '<a href="' + esc(b.foto) + '" target="_blank" rel="noopener"><img alt="Foto bukti ' + (i + 1) + '" src="' + esc(thumb(b.foto)) + '"></a>' : '<div class="ph">📷</div>';
@@ -804,9 +813,15 @@ function dataForm() {
 
 function renderBar() {
   var f = S.form, h = '';
-  if (f.ubah) {
+  if (f.ubah && f.revisi) {
+    h = '<span class="grow small">Revisi akan dikirim ulang ke Manager Area' + (f.status === 'Disetujui' ? '; ACC lama dibatalkan sampai disetujui lagi.' : '.') + '</span>' +
+      '<button class="btn ghost" id="bBatal">Batal</button><button class="btn ' + (f.jenis === 'lpj' ? 'green' : 'main') + '" id="bKirim">📤 Kirim revisi</button>';
+  } else if (f.ubah) {
     h = '<span class="grow small">' + (f.status === 'Dikembalikan' ? 'Perbaiki sesuai catatan, lalu kirim ulang.' : 'Simpan draf kapan saja; kirim bila sudah lengkap.') + '</span>' +
       '<button class="btn ghost" id="bDraf">💾 Simpan draf</button><button class="btn ' + (f.jenis === 'lpj' ? 'green' : 'main') + '" id="bKirim">📤 Kirim ke Manager Area</button>';
+  } else if (f.bisaRevisi && !f.bolehPutus) {
+    h = '<span class="grow small">' + (f.status === 'Disetujui' ? 'Sudah disetujui. Perlu perubahan? Revisi lalu kirim ulang untuk disetujui lagi.' : f.status === 'Diajukan' ? 'Menunggu persetujuan. Masih bisa direvisi.' : 'Bisa direvisi lalu dikirim ulang.') + '</span>' +
+      '<button class="btn amber" id="bRevisi">✏️ Revisi</button>';
   } else if (f.bolehPutus) {
     h = '<span class="grow small">Keputusan akan tercatat atas nama Anda.</span>' +
       '<button class="btn red" data-putus="tolak">✖ Tolak</button><button class="btn amber" data-putus="revisi">↩ Minta revisi</button><button class="btn green" data-putus="setuju">✔ Setujui</button>';
@@ -814,7 +829,12 @@ function renderBar() {
   if (!h) return $('bar').classList.add('hide');
   $('barIn').innerHTML = h; $('bar').classList.remove('hide');
   if ($('bDraf')) $('bDraf').onclick = function () { simpan(false, this); };
-  if ($('bKirim')) $('bKirim').onclick = function () { var b = this; tanya('Kirim ke Manager Area? Setelah dikirim, form tidak bisa diubah kecuali diminta revisi.', 'Kirim').then(function (ok) { if (ok) simpan(true, b); }); };
+  if ($('bKirim')) $('bKirim').onclick = function () { var b = this; tanya(f.revisi ? 'Kirim revisi ke Manager Area untuk disetujui ulang?' : 'Kirim ke Manager Area? Setelah dikirim, Anda masih bisa merevisinya, tetapi perlu disetujui ulang.', f.revisi ? 'Kirim revisi' : 'Kirim').then(function (ok) { if (ok) simpan(true, b); }); };
+  if ($('bRevisi')) $('bRevisi').onclick = function () {
+    var pesan = f.status === 'Disetujui' ? 'Revisi ' + (f.jenis === 'lpj' ? 'LPJ' : 'pengajuan') + ' ini? ' + (f.jenis === 'lpj' ? 'Nilai yang sudah diakui' : 'ACC ' + rp(f.acc)) + ' akan dibatalkan dan perlu disetujui ulang oleh Manager Area.' : 'Revisi ' + (f.jenis === 'lpj' ? 'LPJ' : 'pengajuan') + ' ini lalu kirim ulang?';
+    tanya(pesan, 'Revisi').then(function (ok) { if (!ok) return; f.ubah = true; f.revisi = true; f.kegiatan.forEach(function (k) { f.buka[k.tanggal + k.sesi] = true; }); renderForm(); });
+  };
+  if ($('bBatal')) $('bBatal').onclick = function () { confirmLeave().then(function (ok) { if (ok) { hapusCadangan(f); buka(f.jenis, f.id); } }); };
   Array.prototype.forEach.call(document.querySelectorAll('[data-putus]'), function (b) { b.onclick = function () { putuskan(b.getAttribute('data-putus'), b); }; });
 }
 
@@ -858,8 +878,9 @@ function alertBox(m) {
 /* ======================= Mulai ======================= */
 window.addEventListener('beforeunload', function (e) { if (S.form && S.form.kotor) { e.preventDefault(); e.returnValue = ''; } });
 (function () {
-  var t = ambilSesi();
-  if (t) { S.token = t; muat(true); }
+  function mulai() { var t = ambilSesi(); if (t) { S.token = t; muat(true); } }
+  try { google.script.url.getLocation(function (loc) { aturApp((loc.parameter || {}).app); mulai(); }); }
+  catch (e) { aturApp((location.search.match(/[?&]app=(\w+)/) || [])[1]); mulai(); }
 })();
 </script>
 </body>

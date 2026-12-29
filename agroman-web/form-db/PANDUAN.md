@@ -18,6 +18,11 @@ Form ini membaca dan menulis **Agroman Database** (Google Sheet yang juga diisi 
 
 Pengguna dengan `aktif` = `Tidak` tidak bisa masuk.
 
+**Aturan revisi:**
+- Petugas bisa merevisi pengajuan dan LPJ kapan saja, termasuk yang sudah diajukan atau disetujui (tombol **✏️ Revisi** → **Kirim revisi**).
+- Revisi setelah dikirim langsung masuk lagi ke Manager Area sebagai *Diajukan*. ACC lama (atau nilai bukti yang sudah diakui) dibatalkan dan tercatat di Log_Verifikasi, sampai disetujui ulang.
+- Manajer tidak mengubah isian petugas. Manajer memonitor, **Minta revisi** dengan catatan, mengisi ACC, lalu **Setujui** atau **Tolak**. Petugas hanya melihat ACC setelah disetujui.
+
 ## Tab yang ditulis
 
 | Tab | Isi dari form |
@@ -48,16 +53,20 @@ Kalau ID spreadsheet berubah, isi Script Property `DB_ID` dengan ID baru.
   Sinkron Drive bila periode yang sama juga punya file Excel.
 - Uji: `node agroman-web/uji/form-db.test.js` (memakai tiruan database).
 
-## Jadikan aplikasi di HP Android (PWA)
+## Aplikasi di HP Android (PWA): satu untuk petugas, satu untuk manajer
 
-Folder `agroman-web/situs-form` adalah pembungkus kecil supaya form bisa di-install sebagai aplikasi **"Form Agroman"**,
-dengan ikon sendiri dan tampilan layar penuh tanpa address bar.
+| Folder | Aplikasi | Siapa | Alamat |
+|---|---|---|---|
+| `agroman-web/situs-form` | **Form Agroman** (hijau) | Petugas (dan Admin) | form-agroman.netlify.app |
+| `agroman-web/situs-manajer` | **Agroman Manajer** (ungu) | Manager Area, Manajer Operasional (dan Admin) | agroman-manajer.netlify.app |
 
-1. Buka `situs-form/config.js`, ganti `TEMPEL_URL_FORM_DI_SINI` dengan URL `/exec` form (langkah 4 di atas).
-2. Buka <https://app.netlify.com/drop>, masuk atau daftar gratis, lalu seret **folder `situs-form`** ke halaman itu.
-3. Ganti nama situs di **Site configuration → Change site name**, misalnya `form-agroman`, sehingga alamatnya `form-agroman.netlify.app`.
-4. Bagikan alamat itu ke agroman. Di Chrome Android akan muncul tombol **Pasang aplikasi** (atau lewat menu ⋮ → *Instal aplikasi*).
-   Setelah dipasang, "Form Agroman" muncul di daftar aplikasi HP.
+Keduanya membuka form yang sama dengan `?app=petugas` / `?app=manajer` (diatur `APP_MODE` di `config.js`).
+Petugas yang masuk ke aplikasi manajer, atau manajer yang masuk ke aplikasi petugas, ditolak dengan pesan arah aplikasi yang benar.
+
+1. Isi `URL_FORM` di `config.js` kedua folder dengan URL `/exec` form (langkah 4 di atas).
+2. Buka <https://app.netlify.com/drop>, lalu seret folder `situs-form`; ulangi untuk `situs-manajer` sebagai situs terpisah.
+3. Ganti nama situs di **Site configuration → Change site name** (`form-agroman`, `agroman-manajer`) dan pastikan aksesnya publik.
+4. Bagikan alamat yang sesuai. Di Chrome Android tekan **Pasang aplikasi** (atau menu ⋮ → *Instal aplikasi*).
 
 Data tetap tersimpan di Agroman Database. Kalau form di-deploy ulang dengan URL `/exec` baru, ubah `config.js` lalu unggah ulang folder.
 Catatan: Google tetap menampilkan baris kecil "This application was created by a Google Apps Script user" di atas form.

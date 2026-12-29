@@ -2,7 +2,7 @@
   "id": "./?app=form-agroman",
   "name": "Form Pengajuan & LPJ Agroman",
   "short_name": "Form Agroman",
-  "description": "Isi pengajuan anggaran dan LPJ, persetujuan Manager Area, dan monitoring. Data tersimpan di Agroman Database.",
+  "description": "Aplikasi petugas: isi dan revisi pengajuan anggaran serta LPJ. Data tersimpan di Agroman Database.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",

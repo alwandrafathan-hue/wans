@@ -50,7 +50,8 @@ assert.strictEqual(ctx.formData(mj.token).pengajuan.length, 1);
 assert.strictEqual(ctx.formData(ops.token).agroman.length, 3);
 const lama = ctx.formAmbil(ag.token, 'pengajuan', 'JATIM1|' + KL);
 assert.strictEqual(lama.item.filter(x => x.item === 'Sosialisasi').length, 2, 'dua baris sosialisasi tetap');
-assert.strictEqual(lama.bolehUbah, false);
+assert.strictEqual(lama.bolehUbah, true, 'petugas boleh merevisi kapan saja');
+assert.strictEqual(ctx.formAmbil(mj.token, 'pengajuan', 'JATIM1|' + KL).bolehUbah, false, 'manajer tidak mengubah isian');
 assert.throws(() => ctx.formAmbil(ag2.token, 'pengajuan', 'JATIM1|' + KL), /akses/);
 
 // pengajuan baru dari form
@@ -76,7 +77,8 @@ assert.ok(rows.find(x => x.uraian === 'Parkir' && x.item === 'Lainnya'));
 assert.strictEqual(ctx.tabel_('Pengajuan_Item', true).rows.filter(x => x.periode === KL).length, 3, 'data Drive periode lain utuh');
 const kg = ctx.tabel_('Kegiatan', true).rows.filter(x => x.periode === K);
 assert.strictEqual(kg.length, 1); assert.strictEqual(kg[0].kecamatan, 'Manyar'); assert.strictEqual(kg[0].keterangan, '√');
-assert.throws(() => ctx.formSimpanPengajuan(ag.token, { id: r.id, item, kegiatan: keg }, false), /tidak bisa diubah/);
+assert.throws(() => ctx.formSimpanPengajuan(ag.token, { id: r.id, item, kegiatan: keg }, false), /Kirim revisi/);
+assert.throws(() => ctx.formSimpanPengajuan(mj.token, { id: r.id, item, kegiatan: keg }, true), /pemilik/);
 let f = ctx.formAmbil(ag.token, 'pengajuan', r.id);
 assert.strictEqual(f.catatanAgroman, 'mohon');
 assert.strictEqual(ctx.formData(mj.token).pengajuan.find(x => x.id === r.id).sumber, 'Form');
@@ -102,6 +104,24 @@ assert.ok(/Mgr Jatim \(Manager Area\)/.test(aju.oleh));
 const logs = ctx.tabel_('Log_Verifikasi', true).rows;
 assert.deepStrictEqual(logs.map(x => x.keputusan).join(','), 'Diajukan,Dikembalikan,Diajukan,Disetujui');
 
+// petugas merevisi pengajuan yang sudah disetujui: ACC batal, perlu disetujui ulang
+const rv = ctx.formSimpanPengajuan(ag.token, { id: r.id, item, kegiatan: keg, konfirmasiPic: true }, true);
+assert.strictEqual(rv.status, 'Diajukan'); assert.strictEqual(rv.revisi, true);
+let pr = ctx.tabel_('Periode', true).rows.find(x => x.petugas_id === 'JATIM1' && x.periode === K);
+assert.strictEqual(Number(pr.acc), 0, 'ACC lama dibatalkan');
+assert.ok(ctx.tabel_('Pengajuan_Item', true).rows.filter(x => x.periode === K).every(x => x.acc === ''), 'ACC item dikosongkan');
+assert.ok(/Revisi oleh petugas \(sebelumnya Disetujui, ACC Rp 510\.000 dibatalkan\)/.test(ctx.tabel_('Log_Verifikasi', true).rows.slice(-1)[0].catatan));
+f = ctx.formAmbil(mj.token, 'pengajuan', r.id);
+assert.strictEqual(f.bolehPutus, true);
+ctx.formPutuskan(mj.token, 'pengajuan', r.id, 'setuju', '', acc);
+assert.strictEqual(ctx.formData(ag.token).pengajuan.find(x => x.id === r.id).acc, 510000);
+
+// aplikasi per peran
+assert.throws(() => ctx.formMasuk('mj', 'p3', false, 'petugas'), /khusus petugas/);
+assert.throws(() => ctx.formMasuk('Sulton', 'p1', false, 'manajer'), /khusus manajer/);
+ctx.formMasuk('Sulton', 'p1', false, 'petugas'); ctx.formMasuk('ops', 'p5', false, 'manajer');
+ctx.formMasuk('admin', 'p6', false, 'petugas'); ctx.formMasuk('admin', 'p6', false, 'manajer');
+
 // LPJ
 const rl = ctx.formRencanaUntukLpj(ag.token, 'JATIM1', P);
 assert.strictEqual(rl.acc, 510000); assert.strictEqual(rl.kegiatan.length, 1);
@@ -125,6 +145,12 @@ assert.strictEqual(lp.status, 'Disetujui'); assert.strictEqual(lp.total, 250000)
 const lf = ctx.formAmbil(ag.token, 'lpj', l.id);
 assert.strictEqual(lf.bukti[1].diakui, 200000); assert.strictEqual(lf.bukti[1].pihak3, true);
 assert.strictEqual(lf.kegiatan[0].simakmur, true);
+assert.strictEqual(lf.bolehUbah, true);
+assert.throws(() => ctx.formSimpanLpj(ag.token, { id: l.id, kegiatan: lf.kegiatan, bukti, noResi: 'JNE123' }, false), /Kirim revisi/);
+const l2 = ctx.formSimpanLpj(ag.token, { id: l.id, kegiatan: lf.kegiatan, bukti, noResi: 'JNE124' }, true);
+assert.strictEqual(l2.status, 'Diajukan');
+assert.ok(ctx.tabel_('Bukti', true).rows.filter(x => x.periode === K).every(x => x.klaim === '' && x.nilai_diakui === ''), 'pengakuan lama dibatalkan');
+assert.strictEqual(ctx.formAmbil(ops.token, 'lpj', l.id).bolehPutus, true);
 
 // sesi
 assert.throws(() => ctx.formData('1.abc.def'), /SESI_HABIS/);
