@@ -24,7 +24,12 @@ var ITEM_BAKU = [
 ];
 var KATEGORI_BUKTI = ['BBM', 'Penginapan', 'Kirim Berkas', 'Sewa Kendaraan', 'Service Kendaraan', 'Sosialisasi', 'Lainnya'];
 
-function doGet() {
+/** Dashboard Uang Muka & LPJ (project "Dashboard Agroman"). Tombol di form membukanya tanpa login ulang. */
+var DASHBOARD_URL = 'https://script.google.com/macros/s/AKfycbw5Vc6hXbBrt8apM1DM7LEgawxxCnybKhLrV_HNlhoDRryP_P8KC4sW08hDhUvTEk5u/exec';
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.cekTiket) return cekTiket_(p.cekTiket);
   return HtmlService.createHtmlOutputFromFile('Form')
     .setTitle(JUDUL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -188,7 +193,7 @@ function bolehLihat_(u, pid) {
 /* ======================= API: masuk & data ======================= */
 
 function formInfo() {
-  return { judul: JUDUL, item: itemBaku_(), kategori: KATEGORI_BUKTI, periode: daftarPeriode_(), sekarang: labelDariKunci_(kunciSekarang_()), dashboardUrl: '' };
+  return { judul: JUDUL, item: itemBaku_(), kategori: KATEGORI_BUKTI, periode: daftarPeriode_(), sekarang: labelDariKunci_(kunciSekarang_()), dashboardUrl: DASHBOARD_URL };
 }
 
 /** app: 'petugas' (aplikasi Form Agroman) | 'manajer' (aplikasi Agroman Manajer) | '' (semua peran). */
@@ -542,4 +547,20 @@ function formPutuskan(token, jenis, id, keputusan, catatan, acc, klaim) {
     log_(k.pid, k.per, jenis === 'lpj' ? 'LPJ' : 'Pengajuan', hasil, oleh_(u), catatan);
     return { id: id, status: hasil };
   } finally { lock.releaseLock(); }
+}
+
+/* ======================= Masuk ke dashboard tanpa login ulang ======================= */
+/** Tiket sekali pakai (2 menit) untuk pengguna yang sedang masuk di form. */
+function formTiketDashboard(token) {
+  var u = sesi_(token);
+  var id = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  CacheService.getScriptCache().put('tiket_' + id, u.username, 120);
+  return DASHBOARD_URL + '?sso=' + id;
+}
+/** Dipanggil server Dashboard Agroman (UrlFetch) untuk menukar tiket dengan username. */
+function cekTiket_(id) {
+  id = String(id || '');
+  var c = CacheService.getScriptCache(), user = /^[0-9a-f]{64}$/.test(id) ? c.get('tiket_' + id) : null;
+  if (user) c.remove('tiket_' + id);
+  return ContentService.createTextOutput(JSON.stringify({ ok: !!user, username: user || '' })).setMimeType(ContentService.MimeType.JSON);
 }

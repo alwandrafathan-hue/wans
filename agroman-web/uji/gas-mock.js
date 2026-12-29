@@ -71,6 +71,8 @@ function makeCtx(root, srcFiles) {
       DigestAlgorithm: { SHA_256: 'sha256' },
       newBlob: (bytes, type, name) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8'), bytes, type, name }),
     },
+    CacheService: { getScriptCache: () => { const m = (globalThis.__cache = globalThis.__cache || {}); return { get: k => m[k] ?? null, put: (k, v) => { m[k] = String(v); }, remove: k => { delete m[k]; } }; } },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/MOCK/exec' }) },

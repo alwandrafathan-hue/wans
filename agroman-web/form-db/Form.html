@@ -359,7 +359,7 @@ function vHome() {
     if (rev.length) h += '<div class="card"><h2>Perlu diperbaiki</h2>' + daftar(rev) + '</div>';
   } else {
     var w = menunggu();
-    h += kpiPeriode(cur);
+    h += kpiPeriode(cur) + (tombolDashboard() ? '<div style="margin:-4px 0 14px">' + tombolDashboard() + '</div>' : '');
     h += '<div class="card"><div class="hd"><h2 class="grow">Menunggu persetujuan</h2><span class="tag t-go">' + w.length + '</span></div>' +
       (w.length ? daftar(w) : '<div class="empty"><b>Semua sudah diproses 🎉</b>Tidak ada pengajuan atau LPJ yang menunggu.</div>') + '</div>';
   }
@@ -434,6 +434,18 @@ function kpiPeriode(per) {
     '</div>';
   function k(id, g, l, v, s) { return '<button type="button" class="kpi ' + g + (aktif === id ? ' on' : '') + '" data-kpi="' + id + '" aria-pressed="' + (aktif === id) + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div><div class="go">' + (aktif === id ? 'Tutup rincian ✕' : 'Lihat rincian ›') + '</div></button>'; }
 }
+function tombolDashboard() { return S.info.dashboardUrl && S.data.user.peran !== 'agroman' ? '<button class="btn soft sm" data-dashboard>💸 Buka Dashboard keuangan</button>' : ''; }
+/* Buka Dashboard Uang Muka & LPJ dengan tiket sekali pakai, jadi tidak perlu login lagi. */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-dashboard]'); if (!b) return;
+  var w = null; try { w = window.open('', '_blank'); } catch (x) {}
+  if (w) { try { w.document.title = 'Membuka dashboard…'; w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:24px">Membuka Dashboard keuangan…</p>'; } catch (x) {} }
+  b.disabled = true;
+  call('formTiketDashboard', S.token).then(function (url) {
+    b.disabled = false;
+    if (w && !w.closed) w.location.href = url; else window.open(url, '_blank');
+  }).catch(function (er) { b.disabled = false; if (w) w.close(); toast(er.message, 5000); });
+});
 /* Rincian di bawah kartu: daftar pengajuan / LPJ periode itu, tiap baris langsung membuka form-nya. */
 var KPI_RINCI = {
   aju: ['Pengajuan masuk', function (pg) { return pg.filter(function (x) { return x.status !== 'Draf'; }); }, 'pengajuan'],
@@ -449,7 +461,7 @@ function rinciKpi(per) {
   var list = d[1](pg, lp), sudah = {};
   list.forEach(function (x) { sudah[x.pid] = 1; });
   var belum = d[2] && id !== 'acc' ? S.data.agroman.filter(function (a) { return !sudah[a.pid] && (!S.filter.wil || String(a.wilayah).toUpperCase() === S.filter.wil); }) : [];
-  return '<div class="card" id="rinci"><div class="hd"><h2 class="grow">' + esc(d[0]) + ' · ' + esc(per) + '</h2><span class="tag t-go">' + list.length + '</span><button class="btn ghost sm" data-kpi="' + id + '">Tutup</button></div>' +
+  return '<div class="card" id="rinci"><div class="hd"><h2 class="grow">' + esc(d[0]) + ' · ' + esc(per) + '</h2><span class="tag t-go">' + list.length + '</span>' + tombolDashboard() + '<button class="btn ghost sm" data-kpi="' + id + '">Tutup</button></div>' +
     (list.length ? daftar(list) : '<div class="empty"><b>Belum ada</b>Belum ada data untuk periode ini.</div>') +
     (belum.length ? '<p class="small" style="margin:12px 0 6px"><b>Belum mengirim (' + belum.length + '):</b> ' + belum.map(function (a) { return esc(a.nama); }).join(', ') + '</p>' : '') + '</div>';
 }
@@ -477,7 +489,7 @@ function vMonitor() {
     '<select class="pill" id="mPer" aria-label="Periode">' + S.data.periode.map(function (p) { return '<option' + (p === per ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select>' +
     '<select class="pill" id="mWil" aria-label="Wilayah"><option value="">Semua wilayah</option>' + Object.keys(wil).sort().map(function (w) { return '<option' + (w === f.wil ? ' selected' : '') + '>' + esc(w) + '</option>'; }).join('') + '</select>' +
     '<button class="btn ghost sm" id="mCsv">⬇️ CSV</button>' +
-    (S.info.dashboardUrl ? '<a class="btn soft sm" href="' + esc(S.info.dashboardUrl) + '" target="_blank" rel="noopener">💸 Dashboard keuangan</a>' : '') + '</div>' +
+    tombolDashboard() + '</div>' +
     '<div class="tblw"><table class="stack"><thead><tr><th>Agroman</th><th>Wilayah</th><th>Pengajuan</th><th class="n">Diajukan</th><th class="n">ACC</th><th>LPJ</th><th class="n">Realisasi</th><th class="n">Sisa</th><th>Sumber</th></tr></thead><tbody>' +
     rows.map(function (r) {
       return '<tr><td data-l="Agroman"><b>' + esc(r.a.nama) + '</b></td><td data-l="Wilayah">' + esc(String(r.a.wilayah).toUpperCase()) + '</td>' +

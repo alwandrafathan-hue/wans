@@ -152,6 +152,14 @@ assert.strictEqual(l2.status, 'Diajukan');
 assert.ok(ctx.tabel_('Bukti', true).rows.filter(x => x.periode === K).every(x => x.klaim === '' && x.nilai_diakui === ''), 'pengakuan lama dibatalkan');
 assert.strictEqual(ctx.formAmbil(ops.token, 'lpj', l.id).bolehPutus, true);
 
+// dashboard tanpa login ulang: tiket sekali pakai
+const url = ctx.formTiketDashboard(mj.token);
+assert.ok(url.startsWith(ctx.DASHBOARD_URL + '?sso='));
+const tk = url.split('sso=')[1];
+assert.deepStrictEqual(JSON.parse(ctx.doGet({ parameter: { cekTiket: tk } }).text), { ok: true, username: 'mj' });
+assert.deepStrictEqual(JSON.parse(ctx.doGet({ parameter: { cekTiket: tk } }).text).ok, false, 'sekali pakai');
+assert.strictEqual(JSON.parse(ctx.doGet({ parameter: { cekTiket: 'x' } }).text).ok, false);
+
 // sesi
 assert.throws(() => ctx.formData('1.abc.def'), /SESI_HABIS/);
 console.log('ALL PASS');
