@@ -456,7 +456,8 @@ function rinciKpi(per) {
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-kpi]'); if (!b) return;
   var id = b.getAttribute('data-kpi');
-  S.filter.kpi = S.filter.kpi === id ? '' : id;
+  if (S.tab !== 'monitor') { S.tab = 'monitor'; S.filter.periode = S.data.sekarang; S.filter.kpi = id; }
+  else S.filter.kpi = S.filter.kpi === id ? '' : id;
   render();
   if (S.filter.kpi) setTimeout(function () { var r = $('rinci'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
 });
